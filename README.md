@@ -15,3 +15,7 @@ Berikut adalah linimasa pengembangan proyek 0114_API_HadirKu yang direkonstruksi
 
 * **Penyelarasan Atribut SRS pada Controller** ( `fdeaa7a`, `a7e3890`, `06ccd5d`, `a09442d` ): Sinkronisasi kolom `ruang` dan `jadwal_hari_jam` pada `courseController`, penyesuaian `total_hadir` dan `my_attendance_status` pada `sessionController`, penyelarasan catatan serta `input_by` pada `attendanceController`, dan pembaruan atribut tugas pada `assignmentController`.
 * **Konfigurasi Server Jaringan & Pembaruan Profil** ( `59672ea`, `ae82ab5`, `72ac6f2`, `7c66d2e`, `8c22648` ): Penambahan pembaruan password opsional pada `updateMyProfile` (`REQ-11`), penambahan skrip `start` dan `dev` pada `package.json`, pembaruan alamat IP server ke `0.0.0.0` pada `index.js`, serta penyeragaman properti token dan data respons pengguna.
+
+🗓️ **Minggu 3 (13 Desember 2026 - 19 Desember 2026)**
+
+* **Dokumentasi Repositori & Sinkronisasi Sistem:** Finalisasi dokumentasi `README.md` backend dan penyelarasan riwayat progres dengan klien mobile `0114_HadirKu`.
