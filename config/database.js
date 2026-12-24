@@ -13,12 +13,10 @@ const sequelize = new Sequelize(process.env.DATABASE_URL, {
 });
 
 const connectDatabase = async () => {
-  try {
-    await sequelize.authenticate();
-    console.log('Koneksi PostgreSQL (Supabase) berhasil!');
-  } catch (error) {
-    console.error('Gagal terhubung ke PostgreSQL:', error.message);
-  }
+  await sequelize.authenticate();
+  console.log('Koneksi PostgreSQL (Supabase) berhasil!');
+  await sequelize.sync({ alter: true });
+  console.log('Sinkronisasi model Sequelize berhasil!');
 };
 
 module.exports = { sequelize, connectDatabase };
