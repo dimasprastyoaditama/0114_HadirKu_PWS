@@ -1,35 +1,61 @@
-const db = require('../config/db');
+const { Op } = require('sequelize');
+const {
+  sequelize,
+  ClassSession,
+  CourseEnrollment,
+  User,
+  Attendance,
+} = require('../models');
 
 exports.getSessionAttendances = async (req, res) => {
   try {
     const { sessionId } = req.params;
-    const [sessions] = await db.query('SELECT * FROM class_sessions WHERE id = ?', [sessionId]);
-    if (sessions.length === 0) {
+
+    const session = await ClassSession.findByPk(sessionId);
+    if (!session) {
       return res.status(404).json({ message: 'Sesi pertemuan tidak ditemukan.' });
     }
 
-    const session = sessions[0];
-    const [rows] = await db.query(
-      `SELECT COALESCE(a.id, 0) AS id,
-              ? AS session_id,
-              u.id AS mahasiswa_id,
-              u.nama_lengkap,
-              u.nim_nidn,
-              COALESCE(a.status, 'ALPA') AS status,
-              a.catatan,
-              a.waktu_presensi,
-              COALESCE(a.input_by, 'DOSEN') AS input_by
-       FROM course_enrollments ce
-       JOIN users u ON ce.mahasiswa_id = u.id
-       LEFT JOIN attendances a ON a.session_id = ? AND a.mahasiswa_id = u.id
-       WHERE ce.course_id = ?
-       ORDER BY u.nim_nidn ASC`,
-      [Number(sessionId), sessionId, session.course_id]
-    );
+    const enrollments = await CourseEnrollment.findAll({
+      where: { course_id: session.course_id },
+      include: [
+        {
+          model: User,
+          attributes: ['id', 'nama_lengkap', 'nim_nidn'],
+        },
+      ],
+      order: [[User, 'nim_nidn', 'ASC']],
+    });
 
-    res.json({ session, data: rows });
+    const attendances = await Attendance.findAll({
+      where: { session_id: sessionId },
+    });
+
+    const attendanceMap = new Map();
+    attendances.forEach((a) => {
+      attendanceMap.set(String(a.mahasiswa_id), a);
+    });
+
+    const rows = enrollments.map((ce) => {
+      const mhs = ce.User;
+      const att = attendanceMap.get(String(mhs.id));
+
+      return {
+        id: att ? att.id : 0,
+        session_id: Number(sessionId),
+        mahasiswa_id: mhs.id,
+        nama_lengkap: mhs.nama_lengkap,
+        nim_nidn: mhs.nim_nidn,
+        status: att ? att.status : 'ALPA',
+        catatan: att ? att.catatan : null,
+        waktu_presensi: att ? att.waktu_presensi : null,
+        input_by: att ? att.input_by : 'DOSEN',
+      };
+    });
+
+    return res.json({ session, data: rows });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat data kehadiran.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat data kehadiran.', error: err.message });
   }
 };
 
@@ -38,19 +64,23 @@ exports.selfCheckIn = async (req, res) => {
     const { sessionId } = req.params;
     const mahasiswaId = req.user.id;
 
-    await db.query(
-      `UPDATE class_sessions 
-       SET status = 'CLOSED' 
-       WHERE id = ? AND status = 'OPEN' AND TIMESTAMP(hari_tanggal, jam_tutup) < NOW()`,
-      [sessionId]
+    // Tutup otomatis sesi jika waktu sudah lewat
+    await ClassSession.update(
+      { status: 'CLOSED' },
+      {
+        where: {
+          id: sessionId,
+          status: 'OPEN',
+          [Op.and]: [sequelize.literal('(hari_tanggal + jam_tutup) < NOW()')],
+        },
+      }
     );
 
-    const [sessions] = await db.query('SELECT * FROM class_sessions WHERE id = ?', [sessionId]);
-    if (sessions.length === 0) {
+    const session = await ClassSession.findByPk(sessionId);
+    if (!session) {
       return res.status(404).json({ message: 'Sesi pertemuan tidak ditemukan.' });
     }
 
-    const session = sessions[0];
     if (session.status !== 'OPEN') {
       return res.status(403).json({ message: 'Sesi presensi sudah ditutup (CLOSED).' });
     }
@@ -58,24 +88,29 @@ exports.selfCheckIn = async (req, res) => {
       return res.status(403).json({ message: 'Sesi ini menggunakan mode Absen Panggil oleh dosen.' });
     }
 
-    const [enrolled] = await db.query(
-      'SELECT id FROM course_enrollments WHERE course_id = ? AND mahasiswa_id = ?',
-      [session.course_id, mahasiswaId]
-    );
-    if (enrolled.length === 0) {
+    const enrolled = await CourseEnrollment.findOne({
+      where: {
+        course_id: session.course_id,
+        mahasiswa_id: mahasiswaId,
+      },
+      attributes: ['id'],
+    });
+
+    if (!enrolled) {
       return res.status(403).json({ message: 'Anda tidak terdaftar pada mata kuliah ini.' });
     }
 
-    await db.query(
-      `INSERT INTO attendances (session_id, mahasiswa_id, status, input_by, waktu_presensi)
-       VALUES (?, ?, 'HADIR', 'MAHASISWA', NOW())
-       ON DUPLICATE KEY UPDATE status = 'HADIR', input_by = 'MAHASISWA', waktu_presensi = NOW()`,
-      [sessionId, mahasiswaId]
-    );
+    await Attendance.upsert({
+      session_id: sessionId,
+      mahasiswa_id: mahasiswaId,
+      status: 'HADIR',
+      input_by: 'MAHASISWA',
+      waktu_presensi: new Date(),
+    });
 
-    res.json({ message: 'Presensi mandiri berhasil dicatat (HADIR).' });
+    return res.json({ message: 'Presensi mandiri berhasil dicatat (HADIR).' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal melakukan presensi mandiri.', error: err.message });
+    return res.status(500).json({ message: 'Gagal melakukan presensi mandiri.', error: err.message });
   }
 };
 
@@ -89,15 +124,17 @@ exports.recordByDosen = async (req, res) => {
       return res.status(400).json({ message: 'mahasiswa_id dan status (HADIR/IZIN/SAKIT/ALPA) wajib valid.' });
     }
 
-    await db.query(
-      `INSERT INTO attendances (session_id, mahasiswa_id, status, catatan, input_by, waktu_presensi)
-       VALUES (?, ?, ?, ?, 'DOSEN', NOW())
-       ON DUPLICATE KEY UPDATE status = VALUES(status), catatan = VALUES(catatan), input_by = 'DOSEN', waktu_presensi = NOW()`,
-      [sessionId, mahasiswa_id, status, catatan || null]
-    );
+    await Attendance.upsert({
+      session_id: sessionId,
+      mahasiswa_id,
+      status,
+      catatan: catatan || null,
+      input_by: 'DOSEN',
+      waktu_presensi: new Date(),
+    });
 
-    res.json({ message: `Status kehadiran mahasiswa diperbarui menjadi ${status}.` });
+    return res.json({ message: `Status kehadiran mahasiswa diperbarui menjadi ${status}.` });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal menyimpan status kehadiran.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menyimpan status kehadiran.', error: err.message });
   }
 };
