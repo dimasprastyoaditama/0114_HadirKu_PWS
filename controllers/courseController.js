@@ -1,72 +1,106 @@
-const db = require('../config/db');
+const { Op } = require('sequelize');
+const { Course, User, CourseEnrollment } = require('../models');
 
 exports.getAllCourses = async (req, res) => {
   try {
     const { search = '', semester = '' } = req.query;
-    const keyword = `%${search}%`;
-    let query = '';
-    let params = [];
+    const whereClause = {};
 
-    if (req.user.role === 'DOSEN') {
-      query = `
-        SELECT c.*, u.nama_lengkap AS nama_dosen,
-        (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) AS total_mahasiswa
-        FROM courses c
-        JOIN users u ON c.dosen_id = u.id
-        WHERE c.dosen_id = ? AND (c.kode_mk LIKE ? OR c.nama_mk LIKE ? OR c.ruang LIKE ?)
-      `;
-      params = [req.user.id, keyword, keyword, keyword];
-    } else {
-      query = `
-        SELECT c.*, u.nama_lengkap AS nama_dosen,
-        (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) AS total_mahasiswa
-        FROM courses c
-        JOIN course_enrollments ce ON ce.course_id = c.id
-        JOIN users u ON c.dosen_id = u.id
-        WHERE ce.mahasiswa_id = ? AND (c.kode_mk LIKE ? OR c.nama_mk LIKE ? OR c.ruang LIKE ?)
-      `;
-      params = [req.user.id, keyword, keyword, keyword];
+    if (search) {
+      whereClause[Op.or] = [
+        { kode_mk: { [Op.iLike]: `%${search}%` } },
+        { nama_mk: { [Op.iLike]: `%${search}%` } },
+        { ruang: { [Op.iLike]: `%${search}%` } },
+      ];
     }
 
     if (semester) {
-      query += ' AND c.semester = ?';
-      params.push(semester);
+      whereClause.semester = semester;
     }
 
-    query += ' ORDER BY c.created_at DESC';
-    const [rows] = await db.query(query, params);
-    res.json({ data: rows });
+    let courses;
+
+    if (req.user.role === 'DOSEN') {
+      whereClause.dosen_id = req.user.id;
+      courses = await Course.findAll({
+        where: whereClause,
+        include: [
+          { model: User, as: 'dosen', attributes: ['nama_lengkap'] },
+          { model: CourseEnrollment, attributes: ['id'] },
+        ],
+        order: [['created_at', 'DESC']],
+      });
+    } else {
+      courses = await Course.findAll({
+        where: whereClause,
+        include: [
+          { model: User, as: 'dosen', attributes: ['nama_lengkap'] },
+          {
+            model: User,
+            as: 'students',
+            attributes: [],
+            where: { id: req.user.id },
+            through: { attributes: [] },
+          },
+          { model: CourseEnrollment, attributes: ['id'] },
+        ],
+        order: [['created_at', 'DESC']],
+      });
+    }
+
+    const formattedData = courses.map((course) => {
+      const json = course.toJSON();
+      return {
+        ...json,
+        nama_dosen: json.dosen ? json.dosen.nama_lengkap : null,
+        total_mahasiswa: json.CourseEnrollments ? json.CourseEnrollments.length : 0,
+        dosen: undefined,
+        CourseEnrollments: undefined,
+      };
+    });
+
+    return res.json({ data: formattedData });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat daftar mata kuliah.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat daftar mata kuliah.', error: err.message });
   }
 };
 
 exports.getCourseById = async (req, res) => {
   try {
     const { id } = req.params;
-    const [courses] = await db.query(
-      `SELECT c.*, u.nama_lengkap AS nama_dosen,
-       (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) AS total_mahasiswa
-       FROM courses c JOIN users u ON c.dosen_id = u.id 
-       WHERE c.id = ?`,
-      [id]
-    );
-    if (courses.length === 0) {
+
+    const course = await Course.findByPk(id, {
+      include: [
+        { model: User, as: 'dosen', attributes: ['nama_lengkap'] },
+        {
+          model: User,
+          as: 'students',
+          attributes: ['id', 'nama_lengkap', 'nim_nidn', 'email', 'prodi', 'role'],
+          through: { attributes: [] },
+        },
+      ],
+      order: [[{ model: User, as: 'students' }, 'nim_nidn', 'ASC']],
+    });
+
+    if (!course) {
       return res.status(404).json({ message: 'Mata kuliah tidak ditemukan.' });
     }
 
-    const [students] = await db.query(
-      `SELECT u.id, u.nama_lengkap, u.nim_nidn, u.email, u.prodi, u.role
-       FROM course_enrollments ce
-       JOIN users u ON ce.mahasiswa_id = u.id
-       WHERE ce.course_id = ?
-       ORDER BY u.nim_nidn ASC`,
-      [id]
-    );
+    const json = course.toJSON();
+    const peserta = json.students || [];
 
-    res.json({ data: { ...courses[0], peserta: students } });
+    return res.json({
+      data: {
+        ...json,
+        nama_dosen: json.dosen ? json.dosen.nama_lengkap : null,
+        total_mahasiswa: peserta.length,
+        peserta,
+        dosen: undefined,
+        students: undefined,
+      },
+    });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat detail mata kuliah.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat detail mata kuliah.', error: err.message });
   }
 };
 
@@ -77,21 +111,25 @@ exports.createCourse = async (req, res) => {
       return res.status(400).json({ message: 'Kode MK, nama MK, dan semester wajib diisi.' });
     }
 
-    const [result] = await db.query(
-      `INSERT INTO courses (dosen_id, kode_mk, nama_mk, sks, semester, ruang, jadwal_hari_jam)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [req.user.id, kode_mk, nama_mk, sks || 2, semester, ruang || null, jadwal_hari_jam || null]
-    );
+    const newCourse = await Course.create({
+      dosen_id: req.user.id,
+      kode_mk,
+      nama_mk,
+      sks: sks || 2,
+      semester,
+      ruang: ruang || null,
+      jadwal_hari_jam: jadwal_hari_jam || null,
+    });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Mata kuliah berhasil ditambahkan.',
-      id: result.insertId
+      id: newCourse.id,
     });
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
+    if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'Kode mata kuliah sudah terdaftar.' });
     }
-    res.status(500).json({ message: 'Gagal menambahkan mata kuliah.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menambahkan mata kuliah.', error: err.message });
   }
 };
 
@@ -100,33 +138,47 @@ exports.updateCourse = async (req, res) => {
     const { id } = req.params;
     const { kode_mk, nama_mk, sks, semester, ruang, jadwal_hari_jam } = req.body;
 
-    const [result] = await db.query(
-      `UPDATE courses 
-       SET kode_mk = ?, nama_mk = ?, sks = ?, semester = ?, ruang = ?, jadwal_hari_jam = ?
-       WHERE id = ? AND dosen_id = ?`,
-      [kode_mk, nama_mk, sks || 2, semester, ruang || null, jadwal_hari_jam || null, id, req.user.id]
+    const [updatedRows] = await Course.update(
+      {
+        kode_mk,
+        nama_mk,
+        sks: sks || 2,
+        semester,
+        ruang: ruang || null,
+        jadwal_hari_jam: jadwal_hari_jam || null,
+      },
+      {
+        where: { id, dosen_id: req.user.id },
+      }
     );
 
-    if (result.affectedRows === 0) {
+    if (updatedRows === 0) {
       return res.status(404).json({ message: 'Mata kuliah tidak ditemukan atau bukan milik Anda.' });
     }
 
-    res.json({ message: 'Mata kuliah berhasil diperbarui.' });
+    return res.json({ message: 'Mata kuliah berhasil diperbarui.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memperbarui mata kuliah.', error: err.message });
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({ message: 'Kode mata kuliah sudah terdaftar.' });
+    }
+    return res.status(500).json({ message: 'Gagal memperbarui mata kuliah.', error: err.message });
   }
 };
 
 exports.deleteCourse = async (req, res) => {
   try {
     const { id } = req.params;
-    const [result] = await db.query('DELETE FROM courses WHERE id = ? AND dosen_id = ?', [id, req.user.id]);
-    if (result.affectedRows === 0) {
+    const deletedRows = await Course.destroy({
+      where: { id, dosen_id: req.user.id },
+    });
+
+    if (deletedRows === 0) {
       return res.status(404).json({ message: 'Mata kuliah tidak ditemukan atau bukan milik Anda.' });
     }
-    res.json({ message: 'Mata kuliah berhasil dihapus.' });
+
+    return res.json({ message: 'Mata kuliah berhasil dihapus.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal menghapus mata kuliah.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menghapus mata kuliah.', error: err.message });
   }
 };
 
@@ -137,42 +189,54 @@ exports.enrollStudent = async (req, res) => {
 
     let targetStudentId = mahasiswa_id;
     if (!targetStudentId && identifier) {
-      const [users] = await db.query(
-        "SELECT id FROM users WHERE role = 'MAHASISWA' AND (nim_nidn = ? OR email = ?)",
-        [identifier, identifier]
-      );
-      if (users.length === 0) {
+      const student = await User.findOne({
+        where: {
+          role: 'MAHASISWA',
+          [Op.or]: [{ nim_nidn: identifier }, { email: identifier }],
+        },
+        attributes: ['id'],
+      });
+
+      if (!student) {
         return res.status(404).json({ message: 'Mahasiswa dengan NIM/Email tersebut tidak ditemukan.' });
       }
-      targetStudentId = users[0].id;
+      targetStudentId = student.id;
     }
 
-    await db.query(
-      'INSERT INTO course_enrollments (course_id, mahasiswa_id) VALUES (?, ?)',
-      [id, targetStudentId]
-    );
+    if (!targetStudentId) {
+      return res.status(400).json({ message: 'ID mahasiswa atau NIM/Email wajib diisi.' });
+    }
 
-    res.status(201).json({ message: 'Mahasiswa berhasil ditambahkan ke kelas.' });
+    await CourseEnrollment.create({
+      course_id: id,
+      mahasiswa_id: targetStudentId,
+    });
+
+    return res.status(201).json({ message: 'Mahasiswa berhasil ditambahkan ke kelas.' });
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
+    if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'Mahasiswa sudah terdaftar di mata kuliah ini.' });
     }
-    res.status(500).json({ message: 'Gagal mendaftarkan mahasiswa.', error: err.message });
+    return res.status(500).json({ message: 'Gagal mendaftarkan mahasiswa.', error: err.message });
   }
 };
 
 exports.removeStudent = async (req, res) => {
   try {
     const { id, mahasiswaId } = req.params;
-    const [result] = await db.query(
-      'DELETE FROM course_enrollments WHERE course_id = ? AND mahasiswa_id = ?',
-      [id, mahasiswaId]
-    );
-    if (result.affectedRows === 0) {
+    const deletedRows = await CourseEnrollment.destroy({
+      where: {
+        course_id: id,
+        mahasiswa_id: mahasiswaId,
+      },
+    });
+
+    if (deletedRows === 0) {
       return res.status(404).json({ message: 'Peserta tidak ditemukan pada kelas ini.' });
     }
-    res.json({ message: 'Mahasiswa berhasil dihapus dari kelas.' });
+
+    return res.json({ message: 'Mahasiswa berhasil dihapus dari kelas.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal menghapus peserta kelas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menghapus peserta kelas.', error: err.message });
   }
 };
