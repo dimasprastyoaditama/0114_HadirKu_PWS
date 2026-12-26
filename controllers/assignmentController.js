@@ -1,11 +1,17 @@
-const db = require('../config/db');
+const {
+  Assignment,
+  AssignmentSubmission,
+  CourseEnrollment,
+  User,
+} = require('../models');
 
 const formatAssignmentRow = (row) => {
-  const isPastDeadline = new Date() > new Date(row.deadline_at);
+  const plain = typeof row.toJSON === 'function' ? row.toJSON() : row;
+  const isPastDeadline = new Date() > new Date(plain.deadline_at);
   return {
-    ...row,
+    ...plain,
     status: isPastDeadline ? 'CLOSED' : 'OPEN',
-    is_past_deadline: isPastDeadline
+    is_past_deadline: isPastDeadline,
   };
 };
 
@@ -14,80 +20,122 @@ exports.getAssignmentsByCourse = async (req, res) => {
     const { courseId } = req.params;
 
     if (req.user.role === 'DOSEN') {
-      const [rows] = await db.query(
-        `SELECT a.*,
-         (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = a.id) AS total_dikumpulkan
-         FROM assignments a
-         WHERE a.course_id = ?
-         ORDER BY a.deadline_at ASC`,
-        [courseId]
-      );
-      return res.json({ data: rows.map(formatAssignmentRow) });
-    } else {
-      const [rows] = await db.query(
-        `SELECT a.*,
-         s.id AS sub_id, s.berkas_atau_tautan, s.catatan_mhs, s.submitted_at
-         FROM assignments a
-         LEFT JOIN assignment_submissions s ON s.assignment_id = a.id AND s.mahasiswa_id = ?
-         WHERE a.course_id = ?
-         ORDER BY a.deadline_at ASC`,
-        [req.user.id, courseId]
-      );
-      const mapped = rows.map((r) => {
-        const base = formatAssignmentRow(r);
-        const mySubmission = r.sub_id
-          ? {
-              id: r.sub_id,
-              mahasiswa_id: req.user.id,
-              berkas_atau_tautan: r.berkas_atau_tautan,
-              catatan_mhs: r.catatan_mhs,
-              submitted_at: r.submitted_at
-            }
-          : null;
-        return { ...base, my_submission: mySubmission };
+      const assignments = await Assignment.findAll({
+        where: { course_id: courseId },
+        include: [
+          {
+            model: AssignmentSubmission,
+            attributes: ['id'],
+          },
+        ],
+        order: [['deadline_at', 'ASC']],
       });
+
+      const data = assignments.map((a) => {
+        const base = formatAssignmentRow(a);
+        const totalDikumpulkan = base.AssignmentSubmissions ? base.AssignmentSubmissions.length : 0;
+        return {
+          ...base,
+          total_dikumpulkan: totalDikumpulkan,
+          AssignmentSubmissions: undefined,
+        };
+      });
+
+      return res.json({ data });
+    } else {
+      const assignments = await Assignment.findAll({
+        where: { course_id: courseId },
+        include: [
+          {
+            model: AssignmentSubmission,
+            where: { mahasiswa_id: req.user.id },
+            required: false,
+            attributes: ['id', 'mahasiswa_id', 'berkas_atau_tautan', 'catatan_mhs', 'submitted_at'],
+          },
+        ],
+        order: [['deadline_at', 'ASC']],
+      });
+
+      const mapped = assignments.map((a) => {
+        const base = formatAssignmentRow(a);
+        const sub = base.AssignmentSubmissions && base.AssignmentSubmissions.length > 0
+          ? base.AssignmentSubmissions[0]
+          : null;
+
+        return {
+          ...base,
+          my_submission: sub,
+          AssignmentSubmissions: undefined,
+        };
+      });
+
       return res.json({ data: mapped });
     }
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat daftar tugas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat daftar tugas.', error: err.message });
   }
 };
 
 exports.getAssignmentDetail = async (req, res) => {
   try {
     const { id } = req.params;
-    const [assignments] = await db.query('SELECT * FROM assignments WHERE id = ?', [id]);
-    if (assignments.length === 0) {
+
+    const assignmentRecord = await Assignment.findByPk(id);
+    if (!assignmentRecord) {
       return res.status(404).json({ message: 'Tugas tidak ditemukan.' });
     }
 
-    const assignment = formatAssignmentRow(assignments[0]);
+    const assignment = formatAssignmentRow(assignmentRecord);
+
     if (req.user.role === 'DOSEN') {
-      const [submissions] = await db.query(
-        `SELECT COALESCE(s.id, 0) AS id,
-                u.id AS mahasiswa_id,
-                u.nama_lengkap,
-                u.nim_nidn,
-                COALESCE(s.berkas_atau_tautan, '') AS berkas_atau_tautan,
-                s.catatan_mhs,
-                s.submitted_at
-         FROM course_enrollments ce
-         JOIN users u ON ce.mahasiswa_id = u.id
-         LEFT JOIN assignment_submissions s ON s.assignment_id = ? AND s.mahasiswa_id = u.id
-         WHERE ce.course_id = ?
-         ORDER BY u.nim_nidn ASC`,
-        [id, assignment.course_id]
-      );
+      const enrollments = await CourseEnrollment.findAll({
+        where: { course_id: assignment.course_id },
+        include: [
+          {
+            model: User,
+            attributes: ['id', 'nama_lengkap', 'nim_nidn'],
+          },
+        ],
+        order: [[User, 'nim_nidn', 'ASC']],
+      });
+
+      const submissionRecords = await AssignmentSubmission.findAll({
+        where: { assignment_id: id },
+      });
+
+      const submissionMap = new Map();
+      submissionRecords.forEach((s) => {
+        submissionMap.set(String(s.mahasiswa_id), s);
+      });
+
+      const submissions = enrollments.map((ce) => {
+        const mhs = ce.User;
+        const sub = submissionMap.get(String(mhs.id));
+
+        return {
+          id: sub ? sub.id : 0,
+          mahasiswa_id: mhs.id,
+          nama_lengkap: mhs.nama_lengkap,
+          nim_nidn: mhs.nim_nidn,
+          berkas_atau_tautan: sub ? sub.berkas_atau_tautan : '',
+          catatan_mhs: sub ? sub.catatan_mhs : null,
+          submitted_at: sub ? sub.submitted_at : null,
+        };
+      });
+
       return res.json({ data: { ...assignment, submissions } });
     } else {
-      const [mySub] = await db.query(
-        'SELECT * FROM assignment_submissions WHERE assignment_id = ? AND mahasiswa_id = ?',
-        [id, req.user.id]
-      );
-      return res.json({ data: { ...assignment, my_submission: mySub[0] || null } });
+      const mySub = await AssignmentSubmission.findOne({
+        where: {
+          assignment_id: id,
+          mahasiswa_id: req.user.id,
+        },
+      });
+
+      return res.json({ data: { ...assignment, my_submission: mySub || null } });
     }
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat detail tugas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat detail tugas.', error: err.message });
   }
 };
 
@@ -95,18 +143,27 @@ exports.createAssignment = async (req, res) => {
   try {
     const { courseId } = req.params;
     const { judul, instruksi, waktu_buka, deadline_at } = req.body;
+
     if (!judul || !waktu_buka || !deadline_at) {
-      return res.status(400).json({ message: 'Judul tugas, waktu buka, dan batas waktu (deadline_at) wajib diisi.' });
+      return res.status(400).json({
+        message: 'Judul tugas, waktu buka, dan batas waktu (deadline_at) wajib diisi.',
+      });
     }
 
-    const [result] = await db.query(
-      'INSERT INTO assignments (course_id, judul, instruksi, waktu_buka, deadline_at) VALUES (?, ?, ?, ?, ?)',
-      [courseId, judul, instruksi || null, waktu_buka, deadline_at]
-    );
+    const newAssignment = await Assignment.create({
+      course_id: courseId,
+      judul,
+      instruksi: instruksi || null,
+      waktu_buka,
+      deadline_at,
+    });
 
-    res.status(201).json({ message: 'Tugas berhasil dibuat.', id: result.insertId });
+    return res.status(201).json({
+      message: 'Tugas berhasil dibuat.',
+      id: newAssignment.id,
+    });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal membuat tugas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal membuat tugas.', error: err.message });
   }
 };
 
@@ -114,29 +171,43 @@ exports.updateAssignment = async (req, res) => {
   try {
     const { id } = req.params;
     const { judul, instruksi, waktu_buka, deadline_at } = req.body;
-    const [result] = await db.query(
-      'UPDATE assignments SET judul = ?, instruksi = ?, waktu_buka = ?, deadline_at = ? WHERE id = ?',
-      [judul, instruksi || null, waktu_buka, deadline_at, id]
+
+    const [updatedRows] = await Assignment.update(
+      {
+        judul,
+        instruksi: instruksi || null,
+        waktu_buka,
+        deadline_at,
+      },
+      {
+        where: { id },
+      }
     );
-    if (result.affectedRows === 0) {
+
+    if (updatedRows === 0) {
       return res.status(404).json({ message: 'Tugas tidak ditemukan.' });
     }
-    res.json({ message: 'Tugas berhasil diperbarui.' });
+
+    return res.json({ message: 'Tugas berhasil diperbarui.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memperbarui tugas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memperbarui tugas.', error: err.message });
   }
 };
 
 exports.deleteAssignment = async (req, res) => {
   try {
     const { id } = req.params;
-    const [result] = await db.query('DELETE FROM assignments WHERE id = ?', [id]);
-    if (result.affectedRows === 0) {
+    const deletedRows = await Assignment.destroy({
+      where: { id },
+    });
+
+    if (deletedRows === 0) {
       return res.status(404).json({ message: 'Tugas tidak ditemukan.' });
     }
-    res.json({ message: 'Tugas berhasil dihapus.' });
+
+    return res.json({ message: 'Tugas berhasil dihapus.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal menghapus tugas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menghapus tugas.', error: err.message });
   }
 };
 
@@ -146,28 +217,32 @@ exports.submitAssignment = async (req, res) => {
     const { berkas_atau_tautan, catatan_mhs } = req.body;
 
     if (!berkas_atau_tautan) {
-      return res.status(400).json({ message: 'Berkas atau tautan tugas (berkas_atau_tautan) wajib diisi.' });
+      return res.status(400).json({
+        message: 'Berkas atau tautan tugas (berkas_atau_tautan) wajib diisi.',
+      });
     }
 
-    const [rows] = await db.query('SELECT * FROM assignments WHERE id = ?', [id]);
-    if (rows.length === 0) {
+    const assignment = await Assignment.findByPk(id);
+    if (!assignment) {
       return res.status(404).json({ message: 'Tugas tidak ditemukan.' });
     }
 
-    const assignment = rows[0];
     if (new Date() > new Date(assignment.deadline_at)) {
-      return res.status(403).json({ message: 'Tenggat waktu pengumpulan tugas sudah berakhir (CLOSED).' });
+      return res.status(403).json({
+        message: 'Tenggat waktu pengumpulan tugas sudah berakhir (CLOSED).',
+      });
     }
 
-    await db.query(
-      `INSERT INTO assignment_submissions (assignment_id, mahasiswa_id, berkas_atau_tautan, catatan_mhs, submitted_at)
-       VALUES (?, ?, ?, ?, NOW())
-       ON DUPLICATE KEY UPDATE berkas_atau_tautan = VALUES(berkas_atau_tautan), catatan_mhs = VALUES(catatan_mhs), submitted_at = NOW()`,
-      [id, req.user.id, berkas_atau_tautan, catatan_mhs || null]
-    );
+    await AssignmentSubmission.upsert({
+      assignment_id: id,
+      mahasiswa_id: req.user.id,
+      berkas_atau_tautan,
+      catatan_mhs: catatan_mhs || null,
+      submitted_at: new Date(),
+    });
 
-    res.json({ message: 'Tugas berhasil dikumpulkan.' });
+    return res.json({ message: 'Tugas berhasil dikumpulkan.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal mengumpulkan tugas.', error: err.message });
+    return res.status(500).json({ message: 'Gagal mengumpulkan tugas.', error: err.message });
   }
 };
