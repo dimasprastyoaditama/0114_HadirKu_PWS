@@ -1,71 +1,117 @@
 const bcrypt = require('bcrypt');
-const db = require('../config/db');
+const { Op } = require('sequelize');
+const {
+  Course,
+  ClassSession,
+  CourseEnrollment,
+  User,
+  Attendance,
+} = require('../models');
 
 exports.getCourseAttendanceRecap = async (req, res) => {
   try {
     const { courseId } = req.params;
 
-    const [courses] = await db.query('SELECT * FROM courses WHERE id = ?', [courseId]);
-    if (courses.length === 0) {
+    const course = await Course.findByPk(courseId);
+    if (!course) {
       return res.status(404).json({ message: 'Mata kuliah tidak ditemukan.' });
     }
 
-    const [sessionCountRows] = await db.query(
-      'SELECT COUNT(*) AS total_pertemuan FROM class_sessions WHERE course_id = ?',
-      [courseId]
-    );
-    const totalPertemuan = sessionCountRows[0].total_pertemuan;
+    const sessions = await ClassSession.findAll({
+      where: { course_id: courseId },
+      attributes: ['id'],
+    });
+    const sessionIds = sessions.map((s) => s.id);
+    const totalPertemuan = sessionIds.length;
 
-    const [rows] = await db.query(
-      `SELECT u.id AS mahasiswa_id, u.nim_nidn, u.nama_lengkap, u.email,
-              SUM(CASE WHEN a.status = 'HADIR' THEN 1 ELSE 0 END) AS total_hadir,
-              SUM(CASE WHEN a.status = 'IZIN' THEN 1 ELSE 0 END) AS total_izin,
-              SUM(CASE WHEN a.status = 'SAKIT' THEN 1 ELSE 0 END) AS total_sakit,
-              SUM(CASE WHEN a.status = 'ALPA' THEN 1 ELSE 0 END) AS total_alpa
-       FROM course_enrollments ce
-       JOIN users u ON ce.mahasiswa_id = u.id
-       LEFT JOIN class_sessions s ON s.course_id = ce.course_id
-       LEFT JOIN attendances a ON a.session_id = s.id AND a.mahasiswa_id = u.id
-       WHERE ce.course_id = ?
-       GROUP BY u.id, u.nim_nidn, u.nama_lengkap, u.email
-       ORDER BY u.nim_nidn ASC`,
-      [courseId]
-    );
+    const enrollments = await CourseEnrollment.findAll({
+      where: { course_id: courseId },
+      include: [
+        {
+          model: User,
+          attributes: ['id', 'nim_nidn', 'nama_lengkap', 'email'],
+        },
+      ],
+      order: [[User, 'nim_nidn', 'ASC']],
+    });
 
-    const recap = rows.map((r) => {
-      const hadir = Number(r.total_hadir || 0);
+    const attendances = sessionIds.length > 0
+      ? await Attendance.findAll({
+          where: { session_id: { [Op.in]: sessionIds } },
+          attributes: ['mahasiswa_id', 'status'],
+        })
+      : [];
+
+    const attendanceByStudent = new Map();
+    attendances.forEach((a) => {
+      const key = String(a.mahasiswa_id);
+      if (!attendanceByStudent.has(key)) {
+        attendanceByStudent.set(key, {
+          HADIR: 0,
+          IZIN: 0,
+          SAKIT: 0,
+          ALPA: 0,
+        });
+      }
+      const counts = attendanceByStudent.get(key);
+      if (counts[a.status] !== undefined) {
+        counts[a.status] += 1;
+      }
+    });
+
+    const recap = enrollments.map((ce) => {
+      const mhs = ce.User;
+      const counts = attendanceByStudent.get(String(mhs.id)) || {
+        HADIR: 0,
+        IZIN: 0,
+        SAKIT: 0,
+        ALPA: 0,
+      };
+      const hadir = counts.HADIR;
       const persentase = totalPertemuan > 0 ? Math.round((hadir / totalPertemuan) * 100) : 0;
+
       return {
-        ...r,
+        mahasiswa_id: mhs.id,
+        nim_nidn: mhs.nim_nidn,
+        nama_lengkap: mhs.nama_lengkap,
+        email: mhs.email,
         total_hadir: hadir,
-        total_izin: Number(r.total_izin || 0),
-        total_sakit: Number(r.total_sakit || 0),
-        total_alpa: Number(r.total_alpa || 0),
+        total_izin: counts.IZIN,
+        total_sakit: counts.SAKIT,
+        total_alpa: counts.ALPA,
         total_pertemuan: totalPertemuan,
-        persentase_kehadiran: persentase
+        persentase_kehadiran: persentase,
       };
     });
 
-    res.json({ course: courses[0], total_pertemuan: totalPertemuan, data: recap });
+    return res.json({ course, total_pertemuan: totalPertemuan, data: recap });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat rekap kehadiran.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat rekap kehadiran.', error: err.message });
   }
 };
 
 exports.getAllStudents = async (req, res) => {
   try {
     const { search = '' } = req.query;
-    const keyword = `%${search}%`;
-    const [rows] = await db.query(
-      `SELECT id, email, nama_lengkap, nim_nidn, prodi, role, created_at
-       FROM users
-       WHERE role = 'MAHASISWA' AND (nama_lengkap LIKE ? OR nim_nidn LIKE ? OR email LIKE ?)
-       ORDER BY nim_nidn ASC`,
-      [keyword, keyword, keyword]
-    );
-    res.json({ data: rows });
+    const whereClause = { role: 'MAHASISWA' };
+
+    if (search) {
+      whereClause[Op.or] = [
+        { nama_lengkap: { [Op.iLike]: `%${search}%` } },
+        { nim_nidn: { [Op.iLike]: `%${search}%` } },
+        { email: { [Op.iLike]: `%${search}%` } },
+      ];
+    }
+
+    const students = await User.findAll({
+      where: whereClause,
+      attributes: ['id', 'email', 'nama_lengkap', 'nim_nidn', 'prodi', 'role', 'created_at'],
+      order: [['nim_nidn', 'ASC']],
+    });
+
+    return res.json({ data: students });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat data mahasiswa.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat data mahasiswa.', error: err.message });
   }
 };
 
@@ -80,16 +126,21 @@ exports.createStudent = async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password || nim_nidn, 10);
-    const [result] = await db.query(
-      "INSERT INTO users (email, password_hash, nama_lengkap, nim_nidn, prodi, role) VALUES (?, ?, ?, ?, ?, 'MAHASISWA')",
-      [email, passwordHash, nama_lengkap, nim_nidn, prodi || null]
-    );
-    res.status(201).json({ message: 'Akun mahasiswa berhasil dibuat.', id: result.insertId });
+    const newStudent = await User.create({
+      email,
+      password_hash: passwordHash,
+      nama_lengkap,
+      nim_nidn,
+      prodi: prodi || null,
+      role: 'MAHASISWA',
+    });
+
+    return res.status(201).json({ message: 'Akun mahasiswa berhasil dibuat.', id: newStudent.id });
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
+    if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'Email atau NIM sudah terdaftar.' });
     }
-    res.status(500).json({ message: 'Gagal menambahkan akun mahasiswa.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menambahkan akun mahasiswa.', error: err.message });
   }
 };
 
@@ -97,66 +148,83 @@ exports.updateStudent = async (req, res) => {
   try {
     const { id } = req.params;
     const { email, nama_lengkap, nim_nidn, prodi } = req.body;
-    const [result] = await db.query(
-      "UPDATE users SET email = ?, nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ? AND role = 'MAHASISWA'",
-      [email, nama_lengkap, nim_nidn, prodi || null, id]
+
+    const [updatedRows] = await User.update(
+      {
+        email,
+        nama_lengkap,
+        nim_nidn,
+        prodi: prodi || null,
+      },
+      {
+        where: { id, role: 'MAHASISWA' },
+      }
     );
-    if (result.affectedRows === 0) {
+
+    if (updatedRows === 0) {
       return res.status(404).json({ message: 'Data mahasiswa tidak ditemukan.' });
     }
-    res.json({ message: 'Data mahasiswa berhasil diperbarui.' });
+
+    return res.json({ message: 'Data mahasiswa berhasil diperbarui.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memperbarui data mahasiswa.', error: err.message });
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({ message: 'Email atau NIM sudah terdaftar.' });
+    }
+    return res.status(500).json({ message: 'Gagal memperbarui data mahasiswa.', error: err.message });
   }
 };
 
 exports.deleteStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    const [result] = await db.query("DELETE FROM users WHERE id = ? AND role = 'MAHASISWA'", [id]);
-    if (result.affectedRows === 0) {
+    const deletedRows = await User.destroy({
+      where: { id, role: 'MAHASISWA' },
+    });
+
+    if (deletedRows === 0) {
       return res.status(404).json({ message: 'Data mahasiswa tidak ditemukan.' });
     }
-    res.json({ message: 'Akun mahasiswa berhasil dihapus.' });
+
+    return res.json({ message: 'Akun mahasiswa berhasil dihapus.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal menghapus akun mahasiswa.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menghapus akun mahasiswa.', error: err.message });
   }
 };
 
 exports.getMyProfile = async (req, res) => {
   try {
-    const [rows] = await db.query(
-      'SELECT id, email, nama_lengkap, nim_nidn, prodi, role FROM users WHERE id = ?',
-      [req.user.id]
-    );
-    res.json({ data: rows[0] });
+    const user = await User.findByPk(req.user.id, {
+      attributes: ['id', 'email', 'nama_lengkap', 'nim_nidn', 'prodi', 'role'],
+    });
+    return res.json({ data: user });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat profil.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat profil.', error: err.message });
   }
 };
 
 exports.updateMyProfile = async (req, res) => {
   try {
     const { nama_lengkap, nim_nidn, prodi, password } = req.body;
+    const updatePayload = {
+      nama_lengkap,
+      nim_nidn: nim_nidn || null,
+      prodi: prodi || null,
+    };
+
     if (password && password.trim().length > 0) {
-      const passwordHash = await bcrypt.hash(password, 10);
-      await db.query(
-        'UPDATE users SET nama_lengkap = ?, nim_nidn = ?, prodi = ?, password_hash = ? WHERE id = ?',
-        [nama_lengkap, nim_nidn || null, prodi || null, passwordHash, req.user.id]
-      );
-    } else {
-      await db.query(
-        'UPDATE users SET nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ?',
-        [nama_lengkap, nim_nidn || null, prodi || null, req.user.id]
-      );
+      updatePayload.password_hash = await bcrypt.hash(password, 10);
     }
 
-    const [rows] = await db.query(
-      'SELECT id, email, nama_lengkap, nim_nidn, prodi, role FROM users WHERE id = ?',
-      [req.user.id]
-    );
-    res.json({ message: 'Profil berhasil diperbarui.', data: rows[0] });
+    await User.update(updatePayload, {
+      where: { id: req.user.id },
+    });
+
+    const updatedUser = await User.findByPk(req.user.id, {
+      attributes: ['id', 'email', 'nama_lengkap', 'nim_nidn', 'prodi', 'role'],
+    });
+
+    return res.json({ message: 'Profil berhasil diperbarui.', data: updatedUser });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memperbarui profil.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memperbarui profil.', error: err.message });
   }
 };
