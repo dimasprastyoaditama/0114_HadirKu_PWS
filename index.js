@@ -1,30 +1,74 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./swagger');
+const { connectDatabase } = require('./config/database');
+require('./models');
 
 const authRoutes = require('./routes/authRoutes');
+const apiKeyRoutes = require('./routes/apiKeyRoutes');
+const profileRoutes = require('./routes/profileRoutes');
 const courseRoutes = require('./routes/courseRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const attendanceRoutes = require('./routes/attendanceRoutes');
 const assignmentRoutes = require('./routes/assignmentRoutes');
 const recapUserRoutes = require('./routes/recapUserRoutes');
+const chatRoutes = require('./routes/chatRoutes');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(express.static('public'));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+let databaseReady;
+const ensureDatabase = () => {
+  if (!databaseReady) {
+    databaseReady = connectDatabase().catch((error) => {
+      databaseReady = null;
+      throw error;
+    });
+  }
+  return databaseReady;
+};
+
+app.use(async (req, res, next) => {
+  try {
+    await ensureDatabase();
+    next();
+  } catch (error) {
+    console.error('Gagal menyiapkan database:', error.message);
+    res.status(503).json({ success: false, message: 'Database tidak tersedia.' });
+  }
+});
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', app: 'HadirKu REST API' });
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/api-keys', apiKeyRoutes);
+app.use('/api/profile', profileRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/attendances', attendanceRoutes);
 app.use('/api/assignments', assignmentRoutes);
+app.use('/api/chat', chatRoutes);
 app.use('/api', recapUserRoutes);
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server HadirKu berjalan di http://0.0.0.0:${PORT}`);
-});
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  ensureDatabase()
+    .then(() => {
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Server HadirKu berjalan di http://0.0.0.0:${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error('Server gagal dimulai:', error.message);
+      process.exitCode = 1;
+    });
+}
+
+module.exports = app;
