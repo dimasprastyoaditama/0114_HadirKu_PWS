@@ -1,6 +1,6 @@
 # HadirKu REST API
 
-Backend REST API untuk layanan manajemen kelas, presensi, tugas, profil pengguna, dan asisten chatbot AI **HadirKu**.
+Backend REST API untuk layanan manajemen kelas, sesi pertemuan, presensi mahasiswa, tugas, pengumpulan tugas, rekap kehadiran, profil pengguna, dan asisten chatbot AI **HadirKu**.
 
 ---
 
@@ -15,21 +15,25 @@ Backend REST API untuk layanan manajemen kelas, presensi, tugas, profil pengguna
 ---
 
 ## ✨ Fitur Utama
-- **Autentikasi & Otorisasi (JWT):** Registrasi, login (`access_token` & `refresh_token`), refresh token, dan logout dengan verifikasi token.
-- **Manajemen Profil Pengguna:** Melihat dan memperbarui data profil pengguna yang sedang login.
-- **Manajemen API Key:** Membuat, melihat daftar, mencabut (*revoke*), dan menghapus API Key (`x-api-key`) dengan proteksi JWT.
-- **Manajemen Kelas, Sesi, Presensi & Tugas:** Pengelolaan data mata kuliah (`Course`), sesi pertemuan, kehadiran (`Attendance`), tugas (`Assignment`), pengumpulan tugas (`AssignmentSubmission`), dan rekap kehadiran mahasiswa menggunakan Sequelize ORM.
-- **Integrasi Chatbot AI (`OpenRouter`):** Endpoint `/api/chat` untuk interaksi asisten virtual HadirKu dengan konteks database, dilengkapi antarmuka web sederhana (`chat.html`).
-- **Dokumentasi & Pengujian Interaktif:** Swagger UI (`/api-docs`) dengan autentikasi Bearer Token & API Key serta koleksi Postman (`HadirKu_0114_PWS`).
+- **Autentikasi & Otorisasi (JWT):** Registrasi, login (`access_token` & `refresh_token`), refresh token, dan logout dengan verifikasi token (`authController`).
+- **Manajemen Profil Pengguna:** Melihat dan memperbarui data profil pengguna yang sedang login (`GET`/`PUT /api/profile`).
+- **Manajemen API Key:** Membuat, melihat daftar, mencabut (*revoke*), dan menghapus API Key (`x-api-key`) dengan proteksi JWT (`apiKeyController`, `apiKeyMiddleware`).
+- **Manajemen Mata Kuliah (`Courses`):** Pengelolaan data mata kuliah menggunakan Sequelize ORM (`courseController`).
+- **Manajemen Sesi Pertemuan (`Sessions`):** Pengelolaan sesi/pertemuan kelas menggunakan Sequelize ORM (`sessionController`).
+- **Presensi Mahasiswa (`Attendance`):** Pencatatan dan pengelolaan data kehadiran mahasiswa (`attendanceController`).
+- **Penugasan & Pengumpulan Tugas (`Assignments`):** Pengelolaan tugas perkuliahan dan pengumpulan tugas (`Assignment` & `AssignmentSubmission` model) dengan proteksi `verifyApiKey`.
+- **Rekap Kehadiran (`Recap`):** Pengelolaan rekapitulasi data kehadiran mahasiswa (`recapUserController`).
+- **Asisten Chatbot AI (`OpenRouter`):** Endpoint `/api/chat` untuk interaksi chatbot dengan konteks database (`chatController`), dilengkapi antarmuka web sederhana (`chat.html`).
+- **Dokumentasi & Pengujian Interaktif:** Swagger UI (`/api-docs`) dengan custom CSS/JS dan autentikasi Bearer Token + API Key, serta koleksi Postman (`HadirKu_0114_PWS`) lengkap dengan *Saved Examples*.
 
 ---
 
 ## 🛠️ Tech Stack
 - **Runtime & Framework:** Node.js, Express.js
 - **Database & ORM:** PostgreSQL (Supabase) + Sequelize ORM
-- **Keamanan & Validasi:** JWT (`Bearer Token`), API Key (`x-api-key`), middleware koneksi & *error handling*
+- **Keamanan & Middleware:** JWT (`Bearer Token`), API Key (`x-api-key`), middleware koneksi database & *error handling*
 - **Integrasi AI:** OpenRouter API
-- **Dokumentasi:** Swagger UI / OpenAPI & Postman
+- **Dokumentasi & Pengujian:** Swagger UI / OpenAPI & Postman
 - **Deployment:** Vercel
 
 ---
@@ -38,12 +42,12 @@ Backend REST API untuk layanan manajemen kelas, presensi, tugas, profil pengguna
 API ini menggunakan dua skema autentikasi:
 
 1. **Bearer Token (JWT)** — digunakan untuk endpoint profil dan manajemen API Key (`/api/profile`, `/api/api-keys`).
-   - Lakukan login melalui `POST /api/auth/login` untuk mendapatkan `access_token`.
+   - Dapatkan `access_token` melalui `POST /api/auth/login`.
    - Kirim pada header:
      ```http
      Authorization: Bearer <access_token>
      ```
-2. **API Key (`x-api-key`)** — digunakan untuk mengakses layanan aplikasi dan chatbot AI (`/api/chat`, rute kehadiran & tugas).
+2. **API Key (`x-api-key`)** — digunakan untuk mengakses layanan aplikasi dan chatbot AI (`/api/chat`, rute kehadiran, tugas, dan layanan terkait).
    - Buat API Key melalui `POST /api/api-keys` (menggunakan Bearer Token).
    - Kirim pada header:
      ```http
@@ -52,26 +56,54 @@ API ini menggunakan dua skema autentikasi:
 
 ---
 
-## 📌 Daftar Endpoint Utama
+## 📌 Daftar Endpoint
 
+### 1. Health & Root
 | Method | Endpoint | Auth | Deskripsi |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | Public | Informasi status aplikasi |
 | `GET` | `/api/health` | Public | Pemeriksaan kesehatan layanan API |
+
+### 2. Autentikasi (`Auth`)
+| Method | Endpoint | Auth | Deskripsi |
+| :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | Public | Mendaftarkan akun pengguna baru |
 | `POST` | `/api/auth/login` | Public | Login & mendapatkan `access_token` serta `refresh_token` |
-| `POST` | `/api/auth/refresh` | Public | Memperbarui `access_token` |
+| `POST` | `/api/auth/refresh` | Public | Memperbarui `access_token` menggunakan `refresh_token` |
 | `POST` | `/api/auth/logout` | Bearer Token | Logout dan mencabut token |
-| `GET` | `/api/profile` | Bearer Token | Mengambil profil pengguna |
-| `PUT` | `/api/profile` | Bearer Token | Memperbarui profil pengguna |
+
+### 3. Profil (`Profile`)
+| Method | Endpoint | Auth | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/profile` | Bearer Token | Mengambil profil pengguna yang sedang login |
+| `PUT` | `/api/profile` | Bearer Token | Memperbarui data profil pengguna |
+
+### 4. Manajemen API Key (`API Keys`)
+| Method | Endpoint | Auth | Deskripsi |
+| :--- | :--- | :--- | :--- |
 | `POST` | `/api/api-keys` | Bearer Token | Membuat API Key baru |
-| `GET` | `/api/api-keys` | Bearer Token | Melihat daftar API Key |
-| `DELETE` | `/api/api-keys/:id` | Bearer Token | Menghapus / mencabut API Key |
-| `POST` | `/api/chat` | `x-api-key` | Mengirim pesan ke chatbot HadirKu (OpenRouter AI) |
+| `GET` | `/api/api-keys` | Bearer Token | Melihat daftar API Key milik pengguna |
+| `PATCH` | `/api/api-keys/:id/revoke` | Bearer Token | Mencabut (*revoke*) API Key |
+| `DELETE` | `/api/api-keys/:id` | Bearer Token | Menghapus API Key |
+
+### 5. Akademik: Mata Kuliah, Sesi, Presensi, Tugas & Rekap
+| Method | Endpoint | Auth | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| `GET` / `POST` | `/api/courses` | Bearer / `x-api-key` | Melihat daftar dan menambah mata kuliah |
+| `GET` / `POST` | `/api/sessions` | Bearer / `x-api-key` | Melihat dan mengelola sesi pertemuan kelas |
+| `GET` / `POST` | `/api/attendance` | `x-api-key` | Melihat dan mencatat presensi mahasiswa |
+| `GET` / `POST` | `/api/assignments` | `x-api-key` | Melihat daftar dan membuat tugas perkuliahan |
+| `POST` | `/api/assignments/:id/submissions` | `x-api-key` | Mengumpulkan tugas (`AssignmentSubmission`) |
+| `GET` | `/api/recap` | Bearer / `x-api-key` | Melihat rekapitulasi kehadiran mahasiswa |
+
+### 6. Chatbot AI (`OpenRouter`)
+| Method | Endpoint | Auth | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/chat` | `x-api-key` | Mengirim pesan ke chatbot asisten HadirKu dengan konteks database |
 
 ---
 
-## 📅 Progress Pengerjaan (Riwayat GitHub)
+## 📅 Progress Mingguan
 
 | Tanggal | Fokus Pekerjaan | Status | Keterangan |
 | :--- | :--- | :---: | :--- |
@@ -82,7 +114,7 @@ API ini menggunakan dua skema autentikasi:
 ---
 
 ## ✅ Hasil Pengujian (Production)
-Seluruh endpoint inti telah diuji pada `https://0114-hadir-ku-pws.vercel.app` menggunakan **Swagger UI** dan **Postman Collection (`HadirKu_0114_PWS`)**:
+Pengujian endpoint inti pada `https://0114-hadir-ku-pws.vercel.app` menggunakan **Swagger UI** dan **Postman Collection (`HadirKu_0114_PWS`)**:
 - `GET /api/health` → `200 OK`
 - `POST /api/auth/login` → `200 OK`
 - `GET /api/profile` → `200 OK`
