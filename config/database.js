@@ -17,8 +17,11 @@ const sequelize = new Sequelize(process.env.DATABASE_URL, {
 const connectDatabase = async () => {
   await sequelize.authenticate();
   console.log('Koneksi PostgreSQL (Supabase) berhasil!');
-  await sequelize.sync({ alter: true });
-  console.log('Sinkronisasi model Sequelize berhasil!');
+
+  if (process.env.NODE_ENV !== 'production') {
+    await sequelize.sync({ alter: true });
+    console.log('Sinkronisasi model Sequelize berhasil!');
+  }
 };
 
 module.exports = { sequelize, connectDatabase };
