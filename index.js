@@ -56,6 +56,15 @@ app.use(async (req, res, next) => {
   }
 });
 
+app.get('/', (req, res) => {
+  res.json({
+    status: 'OK',
+    app: 'HadirKu REST API',
+    docs: '/api-docs',
+    health: '/api/health',
+  });
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', app: 'HadirKu REST API' });
 });
