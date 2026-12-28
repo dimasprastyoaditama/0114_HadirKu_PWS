@@ -1,29 +1,51 @@
-const db = require('../config/db');
+const { sequelize, ClassSession, Attendance } = require('../models');
 
 exports.getSessionsByCourse = async (req, res) => {
   try {
     const { courseId } = req.params;
 
-    await db.query(
-      `UPDATE class_sessions 
-       SET status = 'CLOSED' 
-       WHERE course_id = ? AND status = 'OPEN' AND TIMESTAMP(hari_tanggal, jam_tutup) < NOW()`,
-      [courseId]
+    // Tutup otomatis sesi yang sudah melewati hari_tanggal + jam_tutup
+    await ClassSession.update(
+      { status: 'CLOSED' },
+      {
+        where: {
+          course_id: courseId,
+          status: 'OPEN',
+          [require('sequelize').Op.and]: [
+            sequelize.literal('(hari_tanggal + jam_tutup) < NOW()'),
+          ],
+        },
+      }
     );
 
-    const [rows] = await db.query(
-      `SELECT s.*,
-       (SELECT COUNT(*) FROM attendances a WHERE a.session_id = s.id AND a.status = 'HADIR') AS total_hadir,
-       (SELECT a.status FROM attendances a WHERE a.session_id = s.id AND a.mahasiswa_id = ? LIMIT 1) AS my_attendance_status
-       FROM class_sessions s
-       WHERE s.course_id = ?
-       ORDER BY s.pertemuan_ke ASC`,
-      [req.user.id, courseId]
-    );
+    const sessions = await ClassSession.findAll({
+      where: { course_id: courseId },
+      include: [
+        {
+          model: Attendance,
+          attributes: ['mahasiswa_id', 'status'],
+        },
+      ],
+      order: [['pertemuan_ke', 'ASC']],
+    });
 
-    res.json({ data: rows });
+    const formattedData = sessions.map((session) => {
+      const json = session.toJSON();
+      const attendances = json.Attendances || [];
+      const totalHadir = attendances.filter((a) => a.status === 'HADIR').length;
+      const myRecord = attendances.find((a) => String(a.mahasiswa_id) === String(req.user.id));
+
+      return {
+        ...json,
+        total_hadir: totalHadir,
+        my_attendance_status: myRecord ? myRecord.status : null,
+        Attendances: undefined,
+      };
+    });
+
+    return res.json({ data: formattedData });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memuat sesi pertemuan.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memuat sesi pertemuan.', error: err.message });
   }
 };
 
@@ -38,18 +60,23 @@ exports.createSession = async (req, res) => {
 
     const mode = mode_presensi === 'ABSEN_PANGGIL' ? 'ABSEN_PANGGIL' : 'MANDIRI';
 
-    const [result] = await db.query(
-      `INSERT INTO class_sessions (course_id, pertemuan_ke, topik, hari_tanggal, jam_buka, jam_tutup, mode_presensi, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN')`,
-      [courseId, pertemuan_ke, topik, hari_tanggal, jam_buka, jam_tutup, mode]
-    );
+    const newSession = await ClassSession.create({
+      course_id: courseId,
+      pertemuan_ke,
+      topik,
+      hari_tanggal,
+      jam_buka,
+      jam_tutup,
+      mode_presensi: mode,
+      status: 'OPEN',
+    });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Sesi pertemuan berhasil dibuka.',
-      id: result.insertId
+      id: newSession.id,
     });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal membuat sesi pertemuan.', error: err.message });
+    return res.status(500).json({ message: 'Gagal membuat sesi pertemuan.', error: err.message });
   }
 };
 
@@ -58,31 +85,44 @@ exports.updateSession = async (req, res) => {
     const { sessionId } = req.params;
     const { pertemuan_ke, topik, hari_tanggal, jam_buka, jam_tutup, mode_presensi, status } = req.body;
 
-    const [result] = await db.query(
-      `UPDATE class_sessions
-       SET pertemuan_ke = ?, topik = ?, hari_tanggal = ?, jam_buka = ?, jam_tutup = ?, mode_presensi = ?, status = ?
-       WHERE id = ?`,
-      [pertemuan_ke, topik, hari_tanggal, jam_buka, jam_tutup, mode_presensi, status || 'OPEN', sessionId]
+    const [updatedRows] = await ClassSession.update(
+      {
+        pertemuan_ke,
+        topik,
+        hari_tanggal,
+        jam_buka,
+        jam_tutup,
+        mode_presensi,
+        status: status || 'OPEN',
+      },
+      {
+        where: { id: sessionId },
+      }
     );
 
-    if (result.affectedRows === 0) {
+    if (updatedRows === 0) {
       return res.status(404).json({ message: 'Sesi pertemuan tidak ditemukan.' });
     }
-    res.json({ message: 'Sesi pertemuan berhasil diperbarui.' });
+
+    return res.json({ message: 'Sesi pertemuan berhasil diperbarui.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal memperbarui sesi pertemuan.', error: err.message });
+    return res.status(500).json({ message: 'Gagal memperbarui sesi pertemuan.', error: err.message });
   }
 };
 
 exports.deleteSession = async (req, res) => {
   try {
     const { sessionId } = req.params;
-    const [result] = await db.query('DELETE FROM class_sessions WHERE id = ?', [sessionId]);
-    if (result.affectedRows === 0) {
+    const deletedRows = await ClassSession.destroy({
+      where: { id: sessionId },
+    });
+
+    if (deletedRows === 0) {
       return res.status(404).json({ message: 'Sesi pertemuan tidak ditemukan.' });
     }
-    res.json({ message: 'Sesi pertemuan berhasil dihapus.' });
+
+    return res.json({ message: 'Sesi pertemuan berhasil dihapus.' });
   } catch (err) {
-    res.status(500).json({ message: 'Gagal menghapus sesi pertemuan.', error: err.message });
+    return res.status(500).json({ message: 'Gagal menghapus sesi pertemuan.', error: err.message });
   }
 };
