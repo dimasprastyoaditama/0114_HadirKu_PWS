@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const attendanceController = require('../controllers/attendanceController');
-const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
+const { verifyApiKey } = require('../middlewares/apiKeyMiddleware');
+const { requireRole } = require('../middlewares/authMiddleware');
 
-router.use(verifyToken);
+router.use(verifyApiKey);
 
 router.get('/session/:sessionId', attendanceController.getSessionAttendances);
 router.post('/session/:sessionId/checkin', requireRole('MAHASISWA'), attendanceController.selfCheckIn);
