@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const courseController = require('../controllers/courseController');
-const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
+const { verifyApiKey } = require('../middlewares/apiKeyMiddleware');
+const { requireRole } = require('../middlewares/authMiddleware');
 
-router.use(verifyToken);
+router.use(verifyApiKey);
 
 router.get('/', courseController.getAllCourses);
 router.get('/:id', courseController.getCourseById);

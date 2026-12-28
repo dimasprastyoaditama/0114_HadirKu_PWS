@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const sessionController = require('../controllers/sessionController');
-const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
+const { verifyApiKey } = require('../middlewares/apiKeyMiddleware');
+const { requireRole } = require('../middlewares/authMiddleware');
 
-router.use(verifyToken);
+router.use(verifyApiKey);
 
 router.get('/course/:courseId', sessionController.getSessionsByCourse);
 router.post('/course/:courseId', requireRole('DOSEN'), sessionController.createSession);
