@@ -58,19 +58,23 @@ API ini menggunakan dua skema autentikasi:
 
 ## 📌 Daftar Endpoint
 
-### 1. Health & Root
+### 1. Web App, Health & Status
 | Method | Endpoint | Auth | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | Public | Informasi status aplikasi |
-| `GET` | `/api/health` | Public | Pemeriksaan kesehatan layanan API |
+| `GET` | `/` | Public | Landing Page Web HadirKu + Floating Chatbot AI |
+| `GET` | `/login` | Public | Halaman Login & Registrasi Mahasiswa |
+| `GET` | `/dashboard` / `/app` | Client JWT | Web App HadirKu terpadu (Dosen/Mahasiswa + AI Assistant) |
+| `GET` | `/chat` / `/chat.html` | Public / JWT | Halaman penuh HadirKu Assistant |
+| `GET` | `/api/status` | Public | Status server, versi, dan kesiapan OpenRouter AI |
+| `GET` | `/api/health` | Public | Pemeriksaan kesehatan layanan API & PostgreSQL |
 
 ### 2. Autentikasi (`Auth`)
 | Method | Endpoint | Auth | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Public | Mendaftarkan akun pengguna baru |
+| `POST` | `/api/auth/register` | Public | Mendaftarkan akun Mahasiswa (`*.ac.id`) |
 | `POST` | `/api/auth/login` | Public | Login & mendapatkan `access_token` serta `refresh_token` |
 | `POST` | `/api/auth/refresh` | Public | Memperbarui `access_token` menggunakan `refresh_token` |
-| `POST` | `/api/auth/logout` | Bearer Token | Logout dan mencabut token |
+| `POST` | `/api/auth/logout` | Bearer Token | Logout dan mencabut refresh token |
 
 ### 3. Profil (`Profile`)
 | Method | Endpoint | Auth | Deskripsi |
@@ -86,20 +90,29 @@ API ini menggunakan dua skema autentikasi:
 | `PATCH` | `/api/api-keys/:id/revoke` | Bearer Token | Mencabut (*revoke*) API Key |
 | `DELETE` | `/api/api-keys/:id` | Bearer Token | Menghapus API Key |
 
-### 5. Akademik: Mata Kuliah, Sesi, Presensi, Tugas & Rekap
+### 5. Akademik — 5 Fitur CRUDS Lengkap
 | Method | Endpoint | Auth | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| `GET` / `POST` | `/api/courses` | Bearer / `x-api-key` | Melihat daftar dan menambah mata kuliah |
-| `GET` / `POST` | `/api/sessions` | Bearer / `x-api-key` | Melihat dan mengelola sesi pertemuan kelas |
-| `GET` / `POST` | `/api/attendance` | `x-api-key` | Melihat dan mencatat presensi mahasiswa |
-| `GET` / `POST` | `/api/assignments` | `x-api-key` | Melihat daftar dan membuat tugas perkuliahan |
-| `POST` | `/api/assignments/:id/submissions` | `x-api-key` | Mengumpulkan tugas (`AssignmentSubmission`) |
-| `GET` | `/api/recap` | Bearer / `x-api-key` | Melihat rekapitulasi kehadiran mahasiswa |
+| `GET` / `POST` | `/api/courses` (`?search=`) | Bearer / `x-api-key` | Daftar/cari & tambah mata kuliah |
+| `GET` / `PUT` / `DELETE` | `/api/courses/:id` | Bearer / `x-api-key` | Detail, ubah & hapus mata kuliah |
+| `POST` / `DELETE` | `/api/courses/:id/enrollments` (`/:mahasiswaId`) | Bearer / `x-api-key` | Tambah & keluarkan peserta MK |
+| `GET` / `POST` | `/api/sessions/course/:courseId` (`?search=`) | Bearer / `x-api-key` | Daftar/cari & buka sesi pertemuan |
+| `PUT` / `DELETE` | `/api/sessions/:sessionId` | Bearer / `x-api-key` | Ubah & hapus sesi pertemuan |
+| `GET` | `/api/attendances/session/:sessionId` (`?search=`) | Bearer / `x-api-key` | Daftar/cari presensi (auto-close sesi) |
+| `POST` | `/api/attendances/session/:sessionId/checkin` | Bearer / `x-api-key` | Check-in mandiri (MAHASISWA) |
+| `POST` | `/api/attendances/session/:sessionId/manual` | Bearer / `x-api-key` | Input/update manual presensi (DOSEN) |
+| `DELETE` | `/api/attendances/:id` | Bearer / `x-api-key` | Hapus catatan presensi (DOSEN) |
+| `GET` / `POST` | `/api/assignments/course/:courseId` (`?search=`) | Bearer / `x-api-key` | Daftar/cari & buat tugas |
+| `GET` / `PUT` / `DELETE` | `/api/assignments/:id` | Bearer / `x-api-key` | Detail, ubah & hapus tugas |
+| `POST` | `/api/assignments/:id/submit` | Bearer / `x-api-key` | Pengumpulan tugas (hard cutoff) |
+| `GET` | `/api/recaps/course/:courseId` | Bearer / `x-api-key` | Rekap kehadiran MK (DOSEN) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/users/students` (`?search=`, `/:id`) | Bearer / `x-api-key` | CRUDS akun mahasiswa (DOSEN) |
 
 ### 6. Chatbot AI (`OpenRouter`)
 | Method | Endpoint | Auth | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/chat` | `x-api-key` | Mengirim pesan ke chatbot asisten HadirKu dengan konteks database |
+| `POST` | `/api/chat` | Bearer / `x-api-key` | Chatbot personal sesuai konteks akun pengguna |
+| `POST` | `/api/web-chat` | Public (rate-limited) | Chatbot publik untuk landing page web tanpa `x-api-key` |
 
 ---
 
@@ -110,6 +123,7 @@ API ini menggunakan dua skema autentikasi:
 | **24 Des 2026** | Perancangan Model Tugas | ✅ Selesai | Penambahan model `Assignment` untuk data tugas perkuliahan. |
 | **26 Des 2026** | Migrasi Sequelize ORM & API Key | ✅ Selesai | Penambahan model `AssignmentSubmission`, middleware koneksi DB & error handling, `verifyApiKey` pada rute assignment, controller API Key (`create`, `list`, `revoke`, `delete`), migrasi kueri penugasan & refaktorisasi controller (`auth`, `attendance`, `course`, `recapUser`) ke Sequelize ORM, serta penambahan `chatController`. |
 | **28 Des 2026** | Keamanan, Swagger UI & Deployment | ✅ Selesai | Refaktorisasi `sessionController`, penambahan `apiKeyMiddleware`, `swagger.js` + custom CSS/JS Swagger UI, `vercel.json`, relasi model (`User`, `Course`, `Attendance`, `Assignment`, `RefreshToken`), `chat.html`, rute `apiKey` (JWT) & `chat` (API key), verifikasi token pada `logout`, pengaturan modul `pg`, endpoint root (`/`), dan perbaikan `sequelize.sync` agar hanya berjalan di lingkungan development. |
+| **29 Des 2026** | Web App Terpadu, 5/5 CRUDS & Sinkronisasi SRS/Swagger | ✅ Selesai | Landing page `index.html`, halaman `login.html` & `dashboard.html` terpadu dengan HadirKu Assistant personal (JWT tanpa `x-api-key` manual), `verifyApiKeyOrToken`, endpoint publik `/api/web-chat` & `/api/status`, pelengkapan `?search=` pada Sesi/Presensi/Tugas & `DELETE /api/attendances/:id`, hardening register (`MAHASISWA`), validasi `updateStudent`, serta sinkronisasi `swagger.js`. |
 
 ---
 
