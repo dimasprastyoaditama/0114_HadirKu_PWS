@@ -36,22 +36,24 @@ exports.getSessionAttendances = async (req, res) => {
       attendanceMap.set(String(a.mahasiswa_id), a);
     });
 
-    const rows = enrollments.map((ce) => {
-      const mhs = ce.User;
-      const att = attendanceMap.get(String(mhs.id));
+    const rows = enrollments
+      .filter((ce) => req.user.role === 'DOSEN' || String(ce.User.id) === String(req.user.id))
+      .map((ce) => {
+        const mhs = ce.User;
+        const att = attendanceMap.get(String(mhs.id));
 
-      return {
-        id: att ? att.id : 0,
-        session_id: Number(sessionId),
-        mahasiswa_id: mhs.id,
-        nama_lengkap: mhs.nama_lengkap,
-        nim_nidn: mhs.nim_nidn,
-        status: att ? att.status : 'ALPA',
-        catatan: att ? att.catatan : null,
-        waktu_presensi: att ? att.waktu_presensi : null,
-        input_by: att ? att.input_by : 'DOSEN',
-      };
-    });
+        return {
+          id: att ? att.id : 0,
+          session_id: Number(sessionId),
+          mahasiswa_id: mhs.id,
+          nama_lengkap: mhs.nama_lengkap,
+          nim_nidn: mhs.nim_nidn,
+          status: att ? att.status : 'ALPA',
+          catatan: att ? att.catatan : null,
+          waktu_presensi: att ? att.waktu_presensi : null,
+          input_by: att ? att.input_by : 'DOSEN',
+        };
+      });
 
     return res.json({ session, data: rows });
   } catch (err) {
