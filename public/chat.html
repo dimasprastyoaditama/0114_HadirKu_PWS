@@ -401,6 +401,9 @@
       </div>
 
       <div class="header-actions">
+        <a href="/login.html" class="btn-ghost" id="authLinkBtn" title="Masuk ke Web HadirKu">
+          <span class="btn-text" id="authLinkText">Masuk</span>
+        </a>
         <a href="/api-docs" class="btn-ghost" title="Dokumentasi API">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
@@ -417,7 +420,7 @@
       </div>
     </header>
 
-    <div class="info-strip">
+    <div class="info-strip" id="infoStrip">
       <span>Tidak perlu memasukkan <code>x-api-key</code> — autentikasi AI ditangani otomatis &amp; aman di sisi server.</span>
       <span style="opacity:0.85;">Powered by OpenRouter &amp; Supabase</span>
     </div>
@@ -594,9 +597,14 @@
       showTyping();
 
       try {
-        const res = await fetch('/api/web-chat', {
+        const token = localStorage.getItem('hadirku_access_token');
+        const endpoint = token ? '/api/chat' : '/api/web-chat';
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ message, history: apiHistory }),
         });
         const data = await res.json();
@@ -648,6 +656,16 @@
     loadHistory();
     renderMessages();
     checkStatus();
+
+    try {
+      const u = JSON.parse(localStorage.getItem('hadirku_user') || 'null');
+      if (localStorage.getItem('hadirku_access_token') && u) {
+        document.getElementById('authLinkBtn').href = '/dashboard.html';
+        document.getElementById('authLinkText').textContent = 'Dashboard';
+        document.getElementById('infoStrip').innerHTML =
+          `<span>Terhubung sebagai <strong>${escapeHtml(u.nama_lengkap)}</strong> (${escapeHtml(u.role)}) — jawaban AI disesuaikan dengan data akun Anda.</span><span>OpenRouter &amp; Supabase</span>`;
+      }
+    } catch (_) {}
   </script>
 </body>
 </html>
