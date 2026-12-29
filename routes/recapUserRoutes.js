@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const recapUserController = require('../controllers/recapUserController');
-const { verifyApiKey } = require('../middlewares/apiKeyMiddleware');
+const { verifyApiKeyOrToken } = require('../middlewares/apiKeyMiddleware');
 const { requireRole } = require('../middlewares/authMiddleware');
 
-router.use(verifyApiKey);
+router.use(verifyApiKeyOrToken);
 
-// Rekap kehadiran
-router.get('/recaps/course/:courseId', recapUserController.getCourseAttendanceRecap);
+// Rekap kehadiran (khusus DOSEN)
+router.get('/recaps/course/:courseId', requireRole('DOSEN'), recapUserController.getCourseAttendanceRecap);
 
 // CRUDS akun mahasiswa (khusus DOSEN)
 router.get('/users/students', requireRole('DOSEN'), recapUserController.getAllStudents);

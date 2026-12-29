@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masuk &amp; Daftar — HadirKu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060b16;
+      --surface: rgba(15, 23, 42, 0.84);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --success: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      position: relative;
+    }
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(640px circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(560px circle at 80% 85%, rgba(129, 140, 248, 0.12), transparent 60%);
+    }
+    h1, h2 { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+    a { color: var(--accent); text-decoration: none; }
+
+    .back-home {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.72);
+      transition: all 0.2s;
+    }
+    .back-home:hover { color: #f8fafc; border-color: var(--border-strong); }
+
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 30px 28px;
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.55);
+      margin-top: 32px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7 65%, #6366f1);
+      display: grid;
+      place-items: center;
+      color: #06101f;
+      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.28);
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 21px; color: #f8fafc; }
+    .brand p { font-size: 12.5px; color: var(--text-muted); }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 12px;
+      background: rgba(6, 11, 22, 0.75);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      padding: 9px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.16));
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .alert {
+      display: none;
+      padding: 11px 14px;
+      border-radius: 11px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+    .alert.show { display: block; }
+    .alert.error {
+      background: rgba(127, 29, 29, 0.65);
+      color: #fecaca;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+    .alert.success {
+      background: rgba(6, 78, 59, 0.65);
+      color: #a7f3d0;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .field input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(6, 11, 22, 0.72);
+      color: #f8fafc;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .field small {
+      display: block;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 12px 18px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #06101f;
+      font-size: 14.5px;
+      font-weight: 700;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.26);
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    .submit-btn:hover { transform: translateY(-1px); }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .note {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <a href="/" class="back-home">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+    </svg>
+    Beranda
+  </a>
+
+  <main class="auth-card">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+      </div>
+      <div>
+        <h1>HadirKu Web</h1>
+        <p>Masuk ke kelas, presensi, tugas &amp; asisten AI</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabLogin">Masuk</button>
+      <button type="button" class="tab-btn" id="tabRegister">Daftar Mahasiswa</button>
+    </div>
+
+    <div class="alert" id="alertBox" role="alert"></div>
+
+    <!-- Form Login -->
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginEmail">Email Akademik (*.ac.id)</label>
+        <input type="email" id="loginEmail" placeholder="nama@kampus.ac.id" required autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="loginPassword">Kata Sandi</label>
+        <input type="password" id="loginPassword" placeholder="Masukkan kata sandi" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="submit-btn" id="loginBtn">Masuk ke Dashboard</button>
+    </form>
+
+    <!-- Form Register -->
+    <form id="registerForm" class="hidden">
+      <div class="field">
+        <label for="regNama">Nama Lengkap</label>
+        <input type="text" id="regNama" placeholder="Contoh: Dimas Prastyo" required />
+      </div>
+      <div class="field">
+        <label for="regNim">NIM</label>
+        <input type="text" id="regNim" placeholder="Contoh: 20240140114" inputmode="numeric" required />
+      </div>
+      <div class="field">
+        <label for="regProdi">Program Studi</label>
+        <input type="text" id="regProdi" placeholder="Contoh: Teknologi Informasi" required />
+      </div>
+      <div class="field">
+        <label for="regEmail">Email Akademik (*.ac.id)</label>
+        <input type="email" id="regEmail" placeholder="nama@ft.umy.ac.id" required />
+        <small>Wajib menggunakan domain institusi berakhiran <code>.ac.id</code></small>
+      </div>
+      <div class="field">
+        <label for="regPassword">Kata Sandi</label>
+        <input type="password" id="regPassword" placeholder="Minimal 6 karakter" minlength="6" required />
+      </div>
+      <button type="submit" class="submit-btn" id="regBtn">Daftar &amp; Masuk</button>
+    </form>
+
+    <p class="note">
+      Setelah login, <strong>HadirKu Assistant (AI)</strong> langsung tersedia di dalam dashboard tanpa perlu memasukkan <code>x-api-key</code>.<br />
+      Akun Dosen masuk melalui tab <strong>Masuk</strong> menggunakan kredensial yang diprovisikan admin.
+    </p>
+  </main>
+
+  <script>
+    const TOKEN_KEY = 'hadirku_access_token';
+    const REFRESH_KEY = 'hadirku_refresh_token';
+    const USER_KEY = 'hadirku_user';
+    const ACADEMIC_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.ac\.id$/i;
+
+    if (localStorage.getItem(TOKEN_KEY) && localStorage.getItem(USER_KEY)) {
+      window.location.replace('/dashboard.html');
+    }
+
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const alertBox = document.getElementById('alertBox');
+
+    function showAlert(msg, type = 'error') {
+      alertBox.textContent = msg;
+      alertBox.className = `alert show ${type}`;
+    }
+    function hideAlert() {
+      alertBox.className = 'alert';
+    }
+
+    tabLogin.addEventListener('click', () => {
+      tabLogin.classList.add('active');
+      tabRegister.classList.remove('active');
+      loginForm.classList.remove('hidden');
+      registerForm.classList.add('hidden');
+      hideAlert();
+    });
+
+    tabRegister.addEventListener('click', () => {
+      tabRegister.classList.add('active');
+      tabLogin.classList.remove('active');
+      registerForm.classList.remove('hidden');
+      loginForm.classList.add('hidden');
+      hideAlert();
+    });
+
+    function saveSession(data) {
+      localStorage.setItem(TOKEN_KEY, data.access_token);
+      localStorage.setItem(REFRESH_KEY, data.refresh_token);
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!ACADEMIC_REGEX.test(email)) {
+        return showAlert('Email wajib menggunakan domain akademik (*.ac.id).');
+      }
+
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return showAlert(data.message || 'Login gagal. Periksa email dan kata sandi.');
+        }
+        saveSession(data);
+        showAlert('Login berhasil! Mengalihkan ke dashboard...', 'success');
+        setTimeout(() => { window.location.href = '/dashboard.html'; }, 350);
+      } catch (err) {
+        showAlert('Tidak dapat terhubung ke server. Silakan coba lagi.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard';
+      }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert();
+      const nama_lengkap = document.getElementById('regNama').value.trim();
+      const nim_nidn = document.getElementById('regNim').value.trim();
+      const prodi = document.getElementById('regProdi').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+
+      if (!ACADEMIC_REGEX.test(email)) {
+        return showAlert('Email wajib menggunakan domain akademik (*.ac.id).');
+      }
+      if (!/^\d+$/.test(nim_nidn)) {
+        return showAlert('NIM hanya boleh berisi angka.');
+      }
+
+      const btn = document.getElementById('regBtn');
+      btn.disabled = true;
+      btn.textContent = 'Mendaftarkan...';
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nama_lengkap, nim_nidn, prodi, email, password, role: 'MAHASISWA' }),
+        });
+        const regData = await res.json();
+        if (!res.ok) {
+          return showAlert(regData.message || 'Registrasi gagal.');
+        }
+
+        // Auto-login setelah registrasi berhasil
+        const loginRes = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const loginData = await loginRes.json();
+        if (!loginRes.ok) {
+          showAlert('Registrasi berhasil! Silakan masuk melalui tab Masuk.', 'success');
+          tabLogin.click();
+          document.getElementById('loginEmail').value = email;
+          return;
+        }
+
+        saveSession(loginData);
+        showAlert('Akun berhasil dibuat! Mengalihkan ke dashboard...', 'success');
+        setTimeout(() => { window.location.href = '/dashboard.html'; }, 350);
+      } catch (err) {
+        showAlert('Tidak dapat terhubung ke server. Silakan coba lagi.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Daftar & Masuk';
+      }
+    });
+  </script>
+</body>
+</html>

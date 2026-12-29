@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — HadirKu Web</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060b16;
+      --bg-panel: #0c1426;
+      --surface: rgba(15, 23, 42, 0.8);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(56, 189, 248, 0.4);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      line-height: 1.5;
+    }
+    h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+    a { color: inherit; text-decoration: none; }
+    .hidden { display: none !important; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 256px;
+      background: rgba(8, 14, 28, 0.96);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 40;
+      transition: transform 0.22s ease;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 10px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7 65%, #6366f1);
+      display: grid;
+      place-items: center;
+      color: #06101f;
+      flex-shrink: 0;
+    }
+    .brand strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; color: #f8fafc; display: block; line-height: 1.1; }
+    .brand span { font-size: 11px; color: var(--accent); font-weight: 600; }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      margin-bottom: 4px;
+      text-align: left;
+      transition: all 0.16s;
+    }
+    .nav-item:hover { background: rgba(56, 189, 248, 0.08); color: #f8fafc; }
+    .nav-item.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.3);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .user-chip {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .user-chip strong { display: block; font-size: 13.5px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-chip small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .role-badge {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+
+    /* Main */
+    .main {
+      flex: 1;
+      margin-left: 256px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 64px;
+      padding: 0 24px;
+      background: rgba(6, 11, 22, 0.82);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar h1 { font-size: 18px; color: #f8fafc; }
+    .menu-btn {
+      display: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.65);
+      color: var(--text);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .content {
+      padding: 24px;
+      max-width: 1180px;
+      width: 100%;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 76px;
+      right: 24px;
+      z-index: 120;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      max-width: 360px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .toast.show { display: block; }
+    .toast.success { background: #064e3b; color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .toast.error { background: #7f1d1d; color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.45); }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 13.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.16s;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #06101f;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.72);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { border-color: var(--border-strong); }
+    .btn-danger {
+      background: rgba(127, 29, 29, 0.45);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+    }
+    .btn-danger:hover { background: rgba(153, 27, 27, 0.72); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(6, 11, 22, 0.76);
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+    .input:disabled { opacity: 0.6; cursor: not-allowed; }
+    .textarea { min-height: 76px; resize: vertical; }
+
+    /* Cards & Grid */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .search-box { flex: 1; min-width: 220px; max-width: 400px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      transition: border-color 0.18s;
+    }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:hover { border-color: var(--border-strong); }
+    .card h3 { font-size: 16px; color: #f8fafc; margin-bottom: 6px; }
+    .card p { font-size: 13px; color: var(--muted); }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-open, .badge-hadir { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-closed, .badge-alpa { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .badge-cyan, .badge-izin { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-indigo, .badge-sakit { background: rgba(251, 191, 36, 0.16); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.3); }
+
+    .tabs-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 18px 0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .tab-pill {
+      padding: 8px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .tab-pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.1); }
+    th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: rgba(6, 11, 22, 0.55); }
+    tr:last-child td { border-bottom: none; }
+
+    .empty {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+      border-radius: 16px;
+      font-size: 13.5px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.65);
+    }
+    .modal.wide { max-width: 720px; }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-head h3 { font-size: 17px; color: #f8fafc; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px; font-weight: 500; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    /* Integrated Chatbot Widget */
+    .chat-fab {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 80;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      height: 54px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #06101f;
+      font-weight: 700;
+      font-size: 13.5px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 14px 36px rgba(2, 132, 199, 0.45);
+    }
+    .chat-panel {
+      position: fixed;
+      right: 24px;
+      bottom: 90px;
+      width: min(400px, calc(100vw - 32px));
+      height: min(560px, calc(100vh - 118px));
+      z-index: 85;
+      background: rgba(11, 18, 34, 0.97);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .chat-panel.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+    .cp-head {
+      padding: 13px 16px;
+      background: rgba(6, 11, 22, 0.9);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .cp-head h4 { font-size: 14px; color: #f8fafc; }
+    .cp-head span { font-size: 11px; color: var(--success); display: block; }
+    .cp-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg { max-width: 86%; display: flex; flex-direction: column; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.bot { align-self: flex-start; }
+    .msg.error { align-self: center; max-width: 96%; }
+    .msg-b {
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .msg.user .msg-b { background: linear-gradient(135deg, #0284c7, #0ea5e9); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.bot .msg-b { background: rgba(30, 41, 59, 0.92); color: #e2e8f0; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg.error .msg-b { background: rgba(127, 29, 29, 0.72); color: #fecaca; font-size: 12px; text-align: center; }
+    .msg-b code { background: rgba(15, 23, 42, 0.75); padding: 1px 5px; border-radius: 5px; color: #7dd3fc; font-size: 12px; }
+    .msg-t { font-size: 10px; color: #64748b; margin-top: 3px; padding: 0 3px; }
+    .cp-prompts {
+      padding: 8px 12px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      border-top: 1px solid rgba(148, 163, 184, 0.08);
+      scrollbar-width: none;
+    }
+    .cp-prompts::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(56, 189, 248, 0.08);
+      color: #bae6fd;
+      font-size: 11.5px;
+      font-family: inherit;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip:hover { background: rgba(56, 189, 248, 0.2); }
+    .cp-form {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: rgba(6, 11, 22, 0.9);
+      display: flex;
+      gap: 8px;
+    }
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.6);
+      z-index: 35;
+    }
+    .sidebar-overlay.open { display: block; }
+
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .menu-btn { display: inline-flex; }
+      .content { padding: 16px; padding-bottom: 92px; }
+      .field-row { grid-template-columns: 1fr; }
+      .chat-fab span { display: none; }
+      .chat-fab { width: 52px; height: 52px; padding: 0; justify-content: center; right: 16px; bottom: 16px; }
+      .chat-panel { right: 16px; bottom: 78px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+      </div>
+      <div>
+        <strong>HadirKu</strong>
+        <span>Web App &amp; AI</span>
+      </div>
+    </div>
+
+    <nav aria-label="Menu utama">
+      <button type="button" class="nav-item active" data-view="courses">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        Mata Kuliah
+      </button>
+      <button type="button" class="nav-item hidden" id="navStudents" data-view="students">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Kelola Mahasiswa
+      </button>
+      <button type="button" class="nav-item" data-view="apikeys">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        API Keys (PWS)
+      </button>
+      <button type="button" class="nav-item" data-view="profile">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Profil Saya
+      </button>
+      <button type="button" class="nav-item" id="navOpenChat">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        HadirKu Assistant
+      </button>
+      <a href="/api-docs" class="nav-item">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        API Docs
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <strong id="sidebarName">—</strong>
+        <small id="sidebarEmail">—</small>
+        <span class="role-badge" id="sidebarRole">—</span>
+      </div>
+      <button type="button" class="btn btn-danger" style="width:100%;" id="logoutBtn">Keluar (Logout)</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Buka menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+        <h1 id="pageTitle">Mata Kuliah</h1>
+      </div>
+      <a href="/" class="btn btn-secondary btn-sm">Beranda</a>
+    </header>
+
+    <main class="content">
+      <!-- View: Courses List -->
+      <section id="viewCourses">
+        <div class="toolbar">
+          <input type="search" class="input search-box" id="courseSearch" placeholder="Cari kode, nama MK, atau ruang..." />
+          <button type="button" class="btn btn-primary hidden" id="btnAddCourse">+ Tambah Mata Kuliah</button>
+        </div>
+        <div class="grid" id="coursesGrid"></div>
+      </section>
+
+      <!-- View: Course Detail -->
+      <section id="viewCourseDetail" class="hidden">
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnBackCourses">&larr; Kembali ke Mata Kuliah</button>
+          <div style="display:flex;gap:8px;" id="courseDetailActions"></div>
+        </div>
+
+        <div class="card" id="courseHeaderCard" style="margin-bottom:8px;"></div>
+
+        <div class="tabs-bar">
+          <button type="button" class="tab-pill active" data-ctab="sessions">Sesi Kelas</button>
+          <button type="button" class="tab-pill" data-ctab="assignments">Tugas</button>
+          <button type="button" class="tab-pill" data-ctab="participants">Peserta</button>
+          <button type="button" class="tab-pill hidden" id="tabRecapBtn" data-ctab="recap">Rekap Kehadiran</button>
+        </div>
+
+        <div id="courseTabContent"></div>
+      </section>
+
+      <!-- View: Students (Dosen) -->
+      <section id="viewStudents" class="hidden">
+        <div class="toolbar">
+          <input type="search" class="input search-box" id="studentSearch" placeholder="Cari nama, NIM, atau email mahasiswa..." />
+          <button type="button" class="btn btn-primary" id="btnAddStudent">+ Tambah Mahasiswa</button>
+        </div>
+        <div class="table-wrap" id="studentsTableWrap"></div>
+      </section>
+
+      <!-- View: API Keys -->
+      <section id="viewApikeys" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <h3>Manajemen API Key (Opsional untuk Pengujian PWS / Postman)</h3>
+          <p style="margin-bottom:12px;">Web App HadirKu &amp; HadirKu Assistant di halaman ini sudah berjalan otomatis dengan JWT — tidak perlu API key. Buat API key hanya jika diperlukan untuk akses eksternal (`x-api-key`).</p>
+          <form id="createKeyForm" style="display:flex;gap:10px;flex-wrap:wrap;">
+            <input type="text" class="input" id="newKeyName" placeholder="Nama API Key (misal: Postman Testing)" style="flex:1;min-width:200px;" required />
+            <button type="submit" class="btn btn-primary">+ Buat API Key</button>
+          </form>
+          <div id="rawKeyBanner" class="hidden" style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(6,78,59,0.55);border:1px solid rgba(52,211,153,0.4);">
+            <strong style="font-size:12.5px;color:#a7f3d0;display:block;margin-bottom:4px;">Simpan API key ini (hanya ditampilkan sekali):</strong>
+            <code id="rawKeyValue" style="word-break:break-all;color:#f8fafc;font-size:13px;"></code>
+          </div>
+        </div>
+        <div class="table-wrap" id="apiKeysTableWrap"></div>
+      </section>
+
+      <!-- View: Profile -->
+      <section id="viewProfile" class="hidden">
+        <div class="card" style="max-width:540px;">
+          <h3 style="margin-bottom:4px;">Profil Saya</h3>
+          <p style="margin-bottom:16px;">Email institusi dan peran bersifat <em>read-only</em>.</p>
+          <form id="profileForm">
+            <div class="field-row">
+              <div class="field"><label>Email</label><input type="text" class="input" id="profEmail" disabled /></div>
+              <div class="field"><label>Peran</label><input type="text" class="input" id="profRole" disabled /></div>
+            </div>
+            <div class="field"><label>Nama Lengkap</label><input type="text" class="input" id="profNama" required /></div>
+            <div class="field-row">
+              <div class="field"><label>NIM / NIDN</label><input type="text" class="input" id="profNim" /></div>
+              <div class="field"><label>Program Studi</label><input type="text" class="input" id="profProdi" /></div>
+            </div>
+            <div class="field"><label>Kata Sandi Baru (opsional)</label><input type="password" class="input" id="profPassword" placeholder="Kosongkan jika tidak mengubah" minlength="6" /></div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Simpan Perubahan Profil</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Generic Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" id="modalBox">
+      <div class="modal-head">
+        <h3 id="modalTitle">Form</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="modalClose">&times;</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Integrated Personal Chatbot -->
+  <button type="button" class="chat-fab" id="chatFab" aria-label="Buka HadirKu Assistant">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    <span>Tanya AI</span>
+  </button>
+
+  <section class="chat-panel" id="chatPanel" aria-label="HadirKu Assistant Personal">
+    <div class="cp-head">
+      <div>
+        <h4>HadirKu Assistant</h4>
+        <span id="chatUserHint">Terhubung ke akun Anda</span>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="clearChatBtn">Clear</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeChatBtn">&times;</button>
+      </div>
+    </div>
+    <div class="cp-messages" id="chatMessages"></div>
+    <div class="cp-prompts" id="chatPrompts"></div>
+    <form class="cp-form" id="chatForm">
+      <input type="text" class="input" id="chatInput" placeholder="Tanyakan jadwal atau tugasmu..." autocomplete="off" required />
+      <button type="submit" class="btn btn-primary" id="chatSend">Kirim</button>
+    </form>
+  </section>
+
+  <script>
+    const TOKEN_KEY = 'hadirku_access_token';
+    const REFRESH_KEY = 'hadirku_refresh_token';
+    const USER_KEY = 'hadirku_user';
+    const CHAT_KEY = 'hadirku_personal_chat_v1';
+
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (_) {}
+    if (!localStorage.getItem(TOKEN_KEY) || !user) {
+      window.location.replace('/login.html');
+    }
+
+    const state = {
+      view: 'courses',
+      courses: [],
+      selectedCourse: null,
+      courseTab: 'sessions',
+      sessions: [],
+      assignments: [],
+      recap: null,
+      students: [],
+      apiKeys: [],
+      sessionSearch: '',
+      assignmentSearch: '',
+    };
+
+    const isDosen = () => user && user.role === 'DOSEN';
+
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function fmtBot(text) {
+      return esc(text)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\n/g, '<br>');
+    }
+    function fmtDateTime(v) {
+      if (!v) return '-';
+      return String(v).replace('T', ' ').slice(0, 19);
+    }
+    function fmtDate(v) {
+      if (!v) return '-';
+      return String(v).slice(0, 10);
+    }
+
+    let toastTimer;
+    function toast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = 'toast'; }, 3600);
+    }
+
+    // Authenticated Fetch with Auto Refresh JWT
+    async function apiFetch(url, options = {}, retried = false) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const headers = {
+        Accept: 'application/json',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      };
+      const res = await fetch(url, { ...options, headers });
+
+      if (res.status === 401 && !retried) {
+        const refreshToken = localStorage.getItem(REFRESH_KEY);
+        if (refreshToken) {
+          const rf = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: refreshToken }),
+          });
+          if (rf.ok) {
+            const rfData = await rf.json();
+            if (rfData.access_token) {
+              localStorage.setItem(TOKEN_KEY, rfData.access_token);
+              return apiFetch(url, options, true);
+            }
+          }
+        }
+        clearAndRedirectLogin();
+        throw new Error('Sesi berakhir. Silakan login kembali.');
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Gagal memproses permintaan (${res.status})`);
+      }
+      return data;
+    }
+
+    function clearAndRedirectLogin() {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(USER_KEY);
+      window.location.replace('/login.html');
+    }
+
+    // Modal Helpers
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalBox = document.getElementById('modalBox');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    function openModal(title, html, wide = false) {
+      modalTitle.textContent = title;
+      modalBody.innerHTML = html;
+      modalBox.classList.toggle('wide', wide);
+      modalBackdrop.classList.add('open');
+    }
+    function closeModal() { modalBackdrop.classList.remove('open'); }
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+
+    // Init Sidebar & Role
+    function updateSidebarUser() {
+      document.getElementById('sidebarName').textContent = user.nama_lengkap || '-';
+      document.getElementById('sidebarEmail').textContent = user.email || '-';
+      document.getElementById('sidebarRole').textContent = user.role || '-';
+      document.getElementById('navStudents').classList.toggle('hidden', !isDosen());
+      document.getElementById('btnAddCourse').classList.toggle('hidden', !isDosen());
+      document.getElementById('tabRecapBtn').classList.toggle('hidden', !isDosen());
+      document.getElementById('chatUserHint').textContent = `Login sebagai ${user.role}: ${user.nama_lengkap}`;
+    }
+
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('open');
+    });
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+    });
+
+    function switchView(view) {
+      state.view = view;
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+      document.querySelectorAll('.nav-item[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+      ['viewCourses', 'viewCourseDetail', 'viewStudents', 'viewApikeys', 'viewProfile'].forEach((id) => {
+        document.getElementById(id).classList.add('hidden');
+      });
+
+      const titles = {
+        courses: 'Mata Kuliah',
+        courseDetail: state.selectedCourse ? `${state.selectedCourse.kode_mk} — ${state.selectedCourse.nama_mk}` : 'Detail Mata Kuliah',
+        students: 'Kelola Mahasiswa',
+        apikeys: 'API Keys (PWS)',
+        profile: 'Profil Saya',
+      };
+      document.getElementById('pageTitle').textContent = titles[view] || 'HadirKu';
+
+      if (view === 'courses') { document.getElementById('viewCourses').classList.remove('hidden'); loadCourses(); }
+      if (view === 'courseDetail') { document.getElementById('viewCourseDetail').classList.remove('hidden'); }
+      if (view === 'students') { document.getElementById('viewStudents').classList.remove('hidden'); loadStudents(); }
+      if (view === 'apikeys') { document.getElementById('viewApikeys').classList.remove('hidden'); loadApiKeys(); }
+      if (view === 'profile') { document.getElementById('viewProfile').classList.remove('hidden'); loadProfile(); }
+    }
+
+    document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify({ refresh_token: localStorage.getItem(REFRESH_KEY) }),
+        });
+      } catch (_) {}
+      clearAndRedirectLogin();
+    });
+
+    // ==================== COURSES ====================
+    async function loadCourses() {
+      const q = document.getElementById('courseSearch').value.trim();
+      const grid = document.getElementById('coursesGrid');
+      grid.innerHTML = '<div class="empty">Memuat daftar mata kuliah...</div>';
+      try {
+        const res = await apiFetch(`/api/courses${q ? `?search=${encodeURIComponent(q)}` : ''}`);
+        state.courses = res.data || [];
+        if (state.courses.length === 0) {
+          grid.innerHTML = '<div class="empty">Belum ada mata kuliah yang tersedia.</div>';
+          return;
+        }
+        grid.innerHTML = state.courses.map((c) => `
+          <article class="card clickable" data-course-id="${c.id}">
+            <div class="card-top">
+              <span class="badge badge-cyan">${esc(c.kode_mk)} &bull; ${esc(c.sks)} SKS</span>
+              <span class="badge badge-indigo">${esc(c.semester)}</span>
+            </div>
+            <h3>${esc(c.nama_mk)}</h3>
+            <p>Dosen: ${esc(c.nama_dosen || '-')}</p>
+            <p>Ruang: ${esc(c.ruang || '-')} &bull; ${esc(c.jadwal_hari_jam || '-')}</p>
+            <p style="margin-top:6px;color:#cbd5e1;font-weight:500;">${esc(c.total_mahasiswa || 0)} Mahasiswa terdaftar</p>
+          </article>
+        `).join('');
+        grid.querySelectorAll('[data-course-id]').forEach((card) => {
+          card.addEventListener('click', () => openCourseDetail(Number(card.dataset.courseId)));
+        });
+      } catch (err) {
+        grid.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+      }
+    }
+
+    let courseSearchTimer;
+    document.getElementById('courseSearch').addEventListener('input', () => {
+      clearTimeout(courseSearchTimer);
+      courseSearchTimer = setTimeout(loadCourses, 260);
+    });
+
+    function openCourseForm(course = null) {
+      openModal(course ? 'Ubah Mata Kuliah' : 'Tambah Mata Kuliah', `
+        <form id="courseForm">
+          <div class="field-row">
+            <div class="field"><label>Kode MK *</label><input class="input" name="kode_mk" value="${esc(course?.kode_mk || '')}" required /></div>
+            <div class="field"><label>SKS (1-6) *</label><input class="input" type="number" min="1" max="6" name="sks" value="${esc(course?.sks || 3)}" required /></div>
+          </div>
+          <div class="field"><label>Nama Mata Kuliah *</label><input class="input" name="nama_mk" value="${esc(course?.nama_mk || '')}" required /></div>
+          <div class="field-row">
+            <div class="field"><label>Semester *</label><input class="input" name="semester" value="${esc(course?.semester || 'Ganjil 2026/2027')}" required /></div>
+            <div class="field"><label>Ruang</label><input class="input" name="ruang" value="${esc(course?.ruang || '')}" /></div>
+          </div>
+          <div class="field"><label>Jadwal Hari &amp; Jam</label><input class="input" name="jadwal_hari_jam" placeholder="Jumat, 08:00 - 10:30" value="${esc(course?.jadwal_hari_jam || '')}" /></div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('courseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const payload = Object.fromEntries(fd.entries());
+        payload.sks = Number(payload.sks);
+        try {
+          if (course) {
+            await apiFetch(`/api/courses/${course.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            toast('Mata kuliah diperbarui.');
+            closeModal();
+            openCourseDetail(course.id);
+          } else {
+            await apiFetch('/api/courses', { method: 'POST', body: JSON.stringify(payload) });
+            toast('Mata kuliah ditambahkan.');
+            closeModal();
+            loadCourses();
+          }
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+    document.getElementById('btnAddCourse').addEventListener('click', () => openCourseForm());
+    document.getElementById('btnBackCourses').addEventListener('click', () => switchView('courses'));
+
+    // ==================== COURSE DETAIL ====================
+    async function openCourseDetail(courseId, tab = state.courseTab || 'sessions') {
+      try {
+        const res = await apiFetch(`/api/courses/${courseId}`);
+        state.selectedCourse = res.data;
+        state.courseTab = (!isDosen() && tab === 'recap') ? 'sessions' : tab;
+        switchView('courseDetail');
+        renderCourseHeader();
+        await loadCourseTab(state.courseTab);
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    function renderCourseHeader() {
+      const c = state.selectedCourse;
+      document.getElementById('courseHeaderCard').innerHTML = `
+        <div class="card-top">
+          <span class="badge badge-cyan">${esc(c.kode_mk)} &bull; ${esc(c.sks)} SKS &bull; ${esc(c.semester)}</span>
+          <span class="badge badge-open">${esc(c.total_mahasiswa || (c.peserta?.length ?? 0))} Peserta</span>
+        </div>
+        <h3 style="font-size:20px;">${esc(c.nama_mk)}</h3>
+        <p>Dosen: ${esc(c.nama_dosen || '-')} &bull; Ruang: ${esc(c.ruang || '-')} &bull; Jadwal: ${esc(c.jadwal_hari_jam || '-')}</p>
+      `;
+      const acts = document.getElementById('courseDetailActions');
+      acts.innerHTML = isDosen() ? `
+        <button type="button" class="btn btn-secondary btn-sm" id="btnEditCourse">Ubah MK</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnDelCourse">Hapus MK</button>
+      ` : '';
+      if (isDosen()) {
+        document.getElementById('btnEditCourse').addEventListener('click', () => openCourseForm(c));
+        document.getElementById('btnDelCourse').addEventListener('click', async () => {
+          if (!confirm(`Yakin ingin menghapus mata kuliah ${c.nama_mk}?`)) return;
+          try {
+            await apiFetch(`/api/courses/${c.id}`, { method: 'DELETE' });
+            toast('Mata kuliah dihapus.');
+            switchView('courses');
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      }
+      document.querySelectorAll('.tab-pill[data-ctab]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ctab === state.courseTab);
+      });
+    }
+
+    document.querySelectorAll('.tab-pill[data-ctab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.courseTab = btn.dataset.ctab;
+        document.querySelectorAll('.tab-pill[data-ctab]').forEach((b) => b.classList.toggle('active', b.dataset.ctab === state.courseTab));
+        loadCourseTab(state.courseTab);
+      });
+    });
+
+    async function loadCourseTab(tab) {
+      const box = document.getElementById('courseTabContent');
+      const cid = state.selectedCourse.id;
+      box.innerHTML = '<div class="empty">Memuat data...</div>';
+
+      try {
+        if (tab === 'sessions') {
+          const res = await apiFetch(`/api/sessions/course/${cid}`);
+          state.sessions = res.data || [];
+          renderSessionsTab();
+        } else if (tab === 'assignments') {
+          const res = await apiFetch(`/api/assignments/course/${cid}`);
+          state.assignments = res.data || [];
+          renderAssignmentsTab();
+        } else if (tab === 'participants') {
+          const detail = await apiFetch(`/api/courses/${cid}`);
+          state.selectedCourse = detail.data;
+          renderParticipantsTab();
+        } else if (tab === 'recap' && isDosen()) {
+          const res = await apiFetch(`/api/recaps/course/${cid}`);
+          state.recap = res;
+          renderRecapTab();
+        }
+      } catch (err) {
+        box.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+      }
+    }
+
+    // Tab: Sessions
+    function renderSessionsTab() {
+      const box = document.getElementById('courseTabContent');
+      const q = state.sessionSearch.trim().toLowerCase();
+      const list = q ? state.sessions.filter((s) =>
+        `${s.topik} ${s.hari_tanggal} ${s.mode_presensi} ${s.status} pertemuan ${s.pertemuan_ke}`.toLowerCase().includes(q)
+      ) : state.sessions;
+
+      box.innerHTML = `
+        <div class="toolbar">
+          <input type="search" class="input search-box" id="sessionSearchInput" placeholder="Cari topik, tanggal, mode, atau status..." value="${esc(state.sessionSearch)}" />
+          ${isDosen() ? '<button type="button" class="btn btn-primary" id="btnAddSession">+ Buka Sesi Baru</button>' : ''}
+        </div>
+        <div class="grid" id="sessionsGrid">
+          ${list.length === 0 ? '<div class="empty">Belum ada sesi pertemuan.</div>' : list.map((s) => `
+            <article class="card">
+              <div class="card-top">
+                <span class="badge ${s.mode_presensi === 'MANDIRI' ? 'badge-cyan' : 'badge-indigo'}">${esc(s.mode_presensi)}</span>
+                <span class="badge ${s.status === 'OPEN' ? 'badge-open' : 'badge-closed'}">${esc(s.status)}</span>
+              </div>
+              <h3>Pertemuan ${esc(s.pertemuan_ke)}: ${esc(s.topik)}</h3>
+              <p>${esc(fmtDate(s.hari_tanggal))} &bull; ${esc(s.jam_buka)} – ${esc(s.jam_tutup)}</p>
+              <p style="margin-top:6px;">
+                ${isDosen()
+                  ? `Total hadir: <strong>${esc(s.total_hadir || 0)}</strong>`
+                  : `Status Anda: <span class="badge badge-${esc((s.my_attendance_status || 'alpa').toLowerCase())}">${esc(s.my_attendance_status || 'BELUM PRESENSI')}</span>`}
+              </p>
+              <div class="card-actions">
+                ${!isDosen() && s.status === 'OPEN' && s.mode_presensi === 'MANDIRI' && s.my_attendance_status !== 'HADIR'
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-checkin="${s.id}">Konfirmasi Hadir</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" data-att="${s.id}">${isDosen() ? 'Kelola Presensi' : 'Detail Presensi'}</button>
+                ${isDosen() ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-sess="${s.id}">Ubah</button>
+                               <button type="button" class="btn btn-danger btn-sm" data-del-sess="${s.id}">Hapus</button>` : ''}
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('sessionSearchInput').addEventListener('input', (e) => {
+        state.sessionSearch = e.target.value;
+        renderSessionsTab();
+        const inp = document.getElementById('sessionSearchInput');
+        inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      });
+      if (isDosen()) {
+        document.getElementById('btnAddSession').addEventListener('click', () => openSessionForm());
+      }
+      box.querySelectorAll('[data-checkin]').forEach((b) => b.addEventListener('click', async () => {
+        try {
+          await apiFetch(`/api/attendances/session/${b.dataset.checkin}/checkin`, { method: 'POST' });
+          toast('Presensi mandiri berhasil dicatat (HADIR)!');
+          loadCourseTab('sessions');
+        } catch (err) { toast(err.message, 'error'); }
+      }));
+      box.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => openAttendanceModal(Number(b.dataset.att))));
+      box.querySelectorAll('[data-edit-sess]').forEach((b) => b.addEventListener('click', () => {
+        const s = state.sessions.find((x) => x.id === Number(b.dataset.editSess));
+        if (s) openSessionForm(s);
+      }));
+      box.querySelectorAll('[data-del-sess]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('Hapus sesi pertemuan ini beserta catatan kehadirannya?')) return;
+        try {
+          await apiFetch(`/api/sessions/${b.dataset.delSess}`, { method: 'DELETE' });
+          toast('Sesi dihapus.');
+          loadCourseTab('sessions');
+        } catch (err) { toast(err.message, 'error'); }
+      }));
+    }
+
+    function openSessionForm(session = null) {
+      const today = new Date().toISOString().slice(0, 10);
+      const nextKe = (state.sessions.reduce((m, s) => Math.max(m, Number(s.pertemuan_ke || 0)), 0) + 1);
+      openModal(session ? 'Ubah Sesi Pertemuan' : 'Buka Sesi Pertemuan Baru', `
+        <form id="sessionForm">
+          <div class="field-row">
+            <div class="field"><label>Pertemuan Ke- *</label><input class="input" type="number" min="1" name="pertemuan_ke" value="${esc(session?.pertemuan_ke || nextKe)}" required /></div>
+            <div class="field"><label>Tanggal *</label><input class="input" type="date" name="hari_tanggal" value="${esc(fmtDate(session?.hari_tanggal || today))}" required /></div>
+          </div>
+          <div class="field"><label>Topik *</label><input class="input" name="topik" value="${esc(session?.topik || '')}" required /></div>
+          <div class="field-row">
+            <div class="field"><label>Jam Buka *</label><input class="input" name="jam_buka" placeholder="08:00:00" value="${esc(session?.jam_buka || '08:00:00')}" required /></div>
+            <div class="field"><label>Jam Tutup *</label><input class="input" name="jam_tutup" placeholder="10:00:00" value="${esc(session?.jam_tutup || '10:00:00')}" required /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Mode Presensi</label>
+              <select class="select" name="mode_presensi">
+                <option value="MANDIRI" ${session?.mode_presensi === 'MANDIRI' ? 'selected' : ''}>MANDIRI</option>
+                <option value="ABSEN_PANGGIL" ${session?.mode_presensi === 'ABSEN_PANGGIL' ? 'selected' : ''}>ABSEN_PANGGIL</option>
+              </select>
+            </div>
+            ${session ? `<div class="field"><label>Status</label>
+              <select class="select" name="status">
+                <option value="OPEN" ${session.status === 'OPEN' ? 'selected' : ''}>OPEN</option>
+                <option value="CLOSED" ${session.status === 'CLOSED' ? 'selected' : ''}>CLOSED</option>
+              </select>
+            </div>` : ''}
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('sessionForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = Object.fromEntries(new FormData(e.target).entries());
+        payload.pertemuan_ke = Number(payload.pertemuan_ke);
+        try {
+          if (session) {
+            await apiFetch(`/api/sessions/${session.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            toast('Sesi diperbarui.');
+          } else {
+            await apiFetch(`/api/sessions/course/${state.selectedCourse.id}`, { method: 'POST', body: JSON.stringify(payload) });
+            toast('Sesi dibuka.');
+          }
+          closeModal();
+          loadCourseTab('sessions');
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+
+    async function openAttendanceModal(sessionId) {
+      try {
+        const res = await apiFetch(`/api/attendances/session/${sessionId}`);
+        const rows = res.data || [];
+        const s = res.session || {};
+        openModal(`Presensi — Pertemuan ${s.pertemuan_ke || ''}`, `
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+            ${esc(s.topik || '')} &bull; ${esc(fmtDate(s.hari_tanggal))} (${esc(s.jam_buka)}–${esc(s.jam_tutup)}) &bull; <strong>${esc(s.mode_presensi)}</strong>
+          </p>
+          ${rows.length === 0 ? '<div class="empty">Belum ada data kehadiran.</div>' : `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mahasiswa</th><th>Status</th>${isDosen() ? '<th>Catatan &amp; Simpan</th>' : '<th>Catatan</th>'}</tr></thead>
+                <tbody>
+                  ${rows.map((r) => `
+                    <tr>
+                      <td><strong>${esc(r.nama_lengkap)}</strong><br><small style="color:var(--muted)">${esc(r.nim_nidn || '-')}</small></td>
+                      <td>
+                        ${isDosen() ? `
+                          <select class="select" data-st="${r.mahasiswa_id}" style="min-width:110px;padding:6px 8px;">
+                            ${['HADIR', 'IZIN', 'SAKIT', 'ALPA'].map((st) => `<option value="${st}" ${r.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                          </select>` : `<span class="badge badge-${esc((r.status || 'alpa').toLowerCase())}">${esc(r.status)}</span>`}
+                      </td>
+                      <td>
+                        ${isDosen() ? `
+                          <div style="display:flex;gap:6px;">
+                            <input class="input" data-note="${r.mahasiswa_id}" value="${esc(r.catatan || '')}" placeholder="Catatan..." style="padding:6px 8px;min-width:120px;" />
+                            <button type="button" class="btn btn-primary btn-sm" data-save-att="${r.mahasiswa_id}">Simpan</button>
+                          </div>` : esc(r.catatan || '-')}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        `, true);
+
+        if (isDosen()) {
+          modalBody.querySelectorAll('[data-save-att]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const mId = Number(btn.dataset.saveAtt);
+              const status = modalBody.querySelector(`[data-st="${mId}"]`).value;
+              const catatan = modalBody.querySelector(`[data-note="${mId}"]`).value.trim();
+              try {
+                await apiFetch(`/api/attendances/session/${sessionId}/manual`, {
+                  method: 'POST',
+                  body: JSON.stringify({ mahasiswa_id: mId, status, catatan }),
+                });
+                toast(`Status diperbarui menjadi ${status}.`);
+                loadCourseTab('sessions');
+              } catch (err) { toast(err.message, 'error'); }
+            });
+          });
+        }
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    // Tab: Assignments
+    function renderAssignmentsTab() {
+      const box = document.getElementById('courseTabContent');
+      const q = state.assignmentSearch.trim().toLowerCase();
+      const list = q ? state.assignments.filter((a) =>
+        `${a.judul} ${a.instruksi || ''} ${a.status}`.toLowerCase().includes(q)
+      ) : state.assignments;
+
+      box.innerHTML = `
+        <div class="toolbar">
+          <input type="search" class="input search-box" id="assignmentSearchInput" placeholder="Cari judul, instruksi, atau status tugas..." value="${esc(state.assignmentSearch)}" />
+          ${isDosen() ? '<button type="button" class="btn btn-primary" id="btnAddAssignment">+ Tambah Tugas</button>' : ''}
+        </div>
+        <div class="grid">
+          ${list.length === 0 ? '<div class="empty">Belum ada tugas pada mata kuliah ini.</div>' : list.map((a) => `
+            <article class="card">
+              <div class="card-top">
+                <span class="badge ${a.is_past_deadline ? 'badge-closed' : 'badge-open'}">${esc(a.status)}</span>
+                ${!isDosen() ? `<span class="badge ${a.my_submission ? 'badge-hadir' : 'badge-sakit'}">${a.my_submission ? 'SUDAH DIKUMPULKAN' : 'BELUM DIKUMPULKAN'}</span>` : ''}
+              </div>
+              <h3>${esc(a.judul)}</h3>
+              <p>${esc(a.instruksi || 'Tidak ada instruksi tambahan.')}</p>
+              <p style="margin-top:8px;">Deadline: <strong>${esc(fmtDateTime(a.deadline_at))}</strong></p>
+              ${isDosen() ? `<p>Terkumpul: <strong>${esc(a.total_dikumpulkan || 0)}</strong> mahasiswa</p>` : ''}
+              <div class="card-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-open-asg="${a.id}">${isDosen() ? 'Lihat Pengumpulan' : (a.is_past_deadline ? 'Lihat Detail' : 'Kumpulkan Tugas')}</button>
+                ${isDosen() ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-asg="${a.id}">Ubah</button>
+                               <button type="button" class="btn btn-danger btn-sm" data-del-asg="${a.id}">Hapus</button>` : ''}
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('assignmentSearchInput').addEventListener('input', (e) => {
+        state.assignmentSearch = e.target.value;
+        renderAssignmentsTab();
+        const inp = document.getElementById('assignmentSearchInput');
+        inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      });
+      if (isDosen()) {
+        document.getElementById('btnAddAssignment').addEventListener('click', () => openAssignmentForm());
+      }
+      box.querySelectorAll('[data-open-asg]').forEach((b) => b.addEventListener('click', () => openAssignmentDetail(Number(b.dataset.openAsg))));
+      box.querySelectorAll('[data-edit-asg]').forEach((b) => b.addEventListener('click', () => {
+        const a = state.assignments.find((x) => x.id === Number(b.dataset.editAsg));
+        if (a) openAssignmentForm(a);
+      }));
+      box.querySelectorAll('[data-del-asg]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('Hapus tugas ini beserta semua pengumpulan?')) return;
+        try {
+          await apiFetch(`/api/assignments/${b.dataset.delAsg}`, { method: 'DELETE' });
+          toast('Tugas dihapus.');
+          loadCourseTab('assignments');
+        } catch (err) { toast(err.message, 'error'); }
+      }));
+    }
+
+    function openAssignmentForm(asg = null) {
+      const defOpen = new Date().toISOString().slice(0, 10) + ' 08:00:00';
+      const defDue = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10) + ' 23:59:00';
+      openModal(asg ? 'Ubah Tugas' : 'Buat Tugas Baru', `
+        <form id="asgForm">
+          <div class="field"><label>Judul Tugas *</label><input class="input" name="judul" value="${esc(asg?.judul || '')}" required /></div>
+          <div class="field"><label>Instruksi</label><textarea class="textarea" name="instruksi">${esc(asg?.instruksi || '')}</textarea></div>
+          <div class="field-row">
+            <div class="field"><label>Waktu Buka *</label><input class="input" name="waktu_buka" value="${esc(fmtDateTime(asg?.waktu_buka || defOpen))}" required /></div>
+            <div class="field"><label>Deadline *</label><input class="input" name="deadline_at" value="${esc(fmtDateTime(asg?.deadline_at || defDue))}" required /></div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('asgForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          if (asg) {
+            await apiFetch(`/api/assignments/${asg.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            toast('Tugas diperbarui.');
+          } else {
+            await apiFetch(`/api/assignments/course/${state.selectedCourse.id}`, { method: 'POST', body: JSON.stringify(payload) });
+            toast('Tugas dibuat.');
+          }
+          closeModal();
+          loadCourseTab('assignments');
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+
+    async function openAssignmentDetail(id) {
+      try {
+        const res = await apiFetch(`/api/assignments/${id}`);
+        const a = res.data;
+        if (isDosen()) {
+          const subs = a.submissions || [];
+          openModal(`Pengumpulan — ${a.judul}`, `
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Deadline: ${esc(fmtDateTime(a.deadline_at))} &bull; Status: <strong>${esc(a.status)}</strong></p>
+            ${subs.length === 0 ? '<div class="empty">Belum ada peserta kelas.</div>' : `
+              <div class="table-wrap"><table>
+                <thead><tr><th>Mahasiswa</th><th>Status</th><th>Tautan / Catatan</th><th>Waktu</th></tr></thead>
+                <tbody>${subs.map((s) => `
+                  <tr>
+                    <td><strong>${esc(s.nama_lengkap)}</strong><br><small style="color:var(--muted)">${esc(s.nim_nidn || '-')}</small></td>
+                    <td><span class="badge ${s.id > 0 ? 'badge-hadir' : 'badge-closed'}">${s.id > 0 ? 'Terkumpul' : 'Belum'}</span></td>
+                    <td>${s.berkas_atau_tautan ? `<a href="${esc(s.berkas_atau_tautan)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(s.berkas_atau_tautan)}</a>` : '-'}${s.catatan_mhs ? `<br><small>${esc(s.catatan_mhs)}</small>` : ''}</td>
+                    <td>${esc(fmtDateTime(s.submitted_at))}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table></div>`}
+          `, true);
+        } else {
+          const sub = a.my_submission;
+          openModal(a.judul, `
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">${esc(a.instruksi || '-')}</p>
+            <p style="font-size:12.5px;margin-bottom:14px;">Deadline: <strong>${esc(fmtDateTime(a.deadline_at))}</strong> &bull; <span class="badge ${a.is_past_deadline ? 'badge-closed' : 'badge-open'}">${esc(a.status)}</span></p>
+            <form id="submitAsgForm">
+              <div class="field"><label>Tautan Google Drive / GitHub / Berkas *</label><input class="input" type="url" name="berkas_atau_tautan" placeholder="https://..." value="${esc(sub?.berkas_atau_tautan || '')}" ${a.is_past_deadline ? 'disabled' : 'required'} /></div>
+              <div class="field"><label>Catatan (opsional)</label><textarea class="textarea" name="catatan_mhs" ${a.is_past_deadline ? 'disabled' : ''}>${esc(sub?.catatan_mhs || '')}</textarea></div>
+              ${a.is_past_deadline
+                ? '<p style="color:var(--danger);font-size:13px;">Tenggat waktu sudah berakhir (hard cutoff).</p>'
+                : `<div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="closeModal()">Tutup</button><button type="submit" class="btn btn-primary">${sub ? 'Perbarui Pengumpulan' : 'Kumpulkan Tugas'}</button></div>`}
+            </form>
+          `);
+          if (!a.is_past_deadline) {
+            document.getElementById('submitAsgForm').addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const payload = Object.fromEntries(new FormData(e.target).entries());
+              try {
+                await apiFetch(`/api/assignments/${id}/submit`, { method: 'POST', body: JSON.stringify(payload) });
+                toast('Tugas berhasil dikumpulkan.');
+                closeModal();
+                loadCourseTab('assignments');
+              } catch (err) { toast(err.message, 'error'); }
+            });
+          }
+        }
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    // Tab: Participants
+    function renderParticipantsTab() {
+      const box = document.getElementById('courseTabContent');
+      const peserta = state.selectedCourse.peserta || [];
+      box.innerHTML = `
+        ${isDosen() ? `
+          <form id="enrollForm" class="card" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <input class="input" id="enrollInput" placeholder="Masukkan NIM atau Email (*.ac.id) mahasiswa..." style="flex:1;min-width:220px;" required />
+            <button type="submit" class="btn btn-primary">+ Tambah Peserta</button>
+          </form>` : ''}
+        ${peserta.length === 0 ? '<div class="empty">Belum ada peserta terdaftar.</div>' : `
+          <div class="table-wrap"><table>
+            <thead><tr><th>NIM</th><th>Nama Lengkap</th><th>Email</th><th>Prodi</th>${isDosen() ? '<th>Aksi</th>' : ''}</tr></thead>
+            <tbody>${peserta.map((p) => `
+              <tr>
+                <td>${esc(p.nim_nidn || '-')}</td>
+                <td><strong>${esc(p.nama_lengkap)}</strong></td>
+                <td>${esc(p.email)}</td>
+                <td>${esc(p.prodi || '-')}</td>
+                ${isDosen() ? `<td><button type="button" class="btn btn-danger btn-sm" data-rm-p="${p.id}">Keluarkan</button></td>` : ''}
+              </tr>`).join('')}
+            </tbody>
+          </table></div>`}
+      `;
+      if (isDosen()) {
+        document.getElementById('enrollForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const identifier = document.getElementById('enrollInput').value.trim();
+          try {
+            await apiFetch(`/api/courses/${state.selectedCourse.id}/enrollments`, {
+              method: 'POST',
+              body: JSON.stringify({ identifier }),
+            });
+            toast('Mahasiswa ditambahkan ke kelas.');
+            loadCourseTab('participants');
+          } catch (err) { toast(err.message, 'error'); }
+        });
+        box.querySelectorAll('[data-rm-p]').forEach((b) => b.addEventListener('click', async () => {
+          if (!confirm('Keluarkan mahasiswa ini dari mata kuliah?')) return;
+          try {
+            await apiFetch(`/api/courses/${state.selectedCourse.id}/enrollments/${b.dataset.rmP}`, { method: 'DELETE' });
+            toast('Peserta dihapus dari kelas.');
+            loadCourseTab('participants');
+          } catch (err) { toast(err.message, 'error'); }
+        }));
+      }
+    }
+
+    // Tab: Recap (DOSEN)
+    function renderRecapTab() {
+      const box = document.getElementById('courseTabContent');
+      const r = state.recap;
+      const rows = r?.data || [];
+      box.innerHTML = `
+        <div class="toolbar">
+          <p style="font-size:13.5px;color:var(--muted);">Total pertemuan: <strong>${esc(r?.total_pertemuan || 0)}</strong></p>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnDlCsv">Unduh Rekap .CSV</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDlTxt">Unduh Rekap .TXT</button>
+          </div>
+        </div>
+        ${rows.length === 0 ? '<div class="empty">Belum ada data rekap kehadiran.</div>' : `
+          <div class="table-wrap"><table>
+            <thead><tr><th>NIM</th><th>Nama Mahasiswa</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>%</th></tr></thead>
+            <tbody>${rows.map((x) => `
+              <tr>
+                <td>${esc(x.nim_nidn || '-')}</td>
+                <td><strong>${esc(x.nama_lengkap)}</strong></td>
+                <td>${esc(x.total_hadir)}</td>
+                <td>${esc(x.total_izin)}</td>
+                <td>${esc(x.total_sakit)}</td>
+                <td>${esc(x.total_alpa)}</td>
+                <td><strong style="color:var(--accent)">${esc(x.persentase_kehadiran)}%</strong></td>
+              </tr>`).join('')}
+            </tbody>
+          </table></div>`}
+      `;
+
+      const downloadFile = (name, mime, content) => {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.click();
+        URL.revokeObjectURL(url);
+      };
+      document.getElementById('btnDlCsv').addEventListener('click', () => {
+        const c = state.selectedCourse;
+        const lines = [
+          'NIM,Nama Mahasiswa,Hadir,Izin,Sakit,Alpa,Persentase (%)',
+          ...rows.map((x) => `"${x.nim_nidn || ''}","${(x.nama_lengkap || '').replace(/"/g, '""')}",${x.total_hadir},${x.total_izin},${x.total_sakit},${x.total_alpa},${x.persentase_kehadiran}`),
+        ];
+        downloadFile(`Rekap_${c.kode_mk}.csv`, 'text/csv;charset=utf-8', lines.join('\n'));
+      });
+      document.getElementById('btnDlTxt').addEventListener('click', () => {
+        const c = state.selectedCourse;
+        const lines = [
+          `REKAP KEHADIRAN - ${c.kode_mk} ${c.nama_mk}`,
+          `Semester: ${c.semester} | Total Pertemuan: ${r?.total_pertemuan || 0}`,
+          '--------------------------------------------------',
+          ...rows.map((x, i) => `${i + 1}. ${x.nama_lengkap} (${x.nim_nidn || '-'}) | H:${x.total_hadir} I:${x.total_izin} S:${x.total_sakit} A:${x.total_alpa} | ${x.persentase_kehadiran}%`),
+        ];
+        downloadFile(`Rekap_${c.kode_mk}.txt`, 'text/plain;charset=utf-8', lines.join('\n'));
+      });
+    }
+
+    // ==================== STUDENTS (DOSEN) ====================
+    async function loadStudents() {
+      const q = document.getElementById('studentSearch').value.trim();
+      const wrap = document.getElementById('studentsTableWrap');
+      wrap.innerHTML = '<div class="empty">Memuat data mahasiswa...</div>';
+      try {
+        const res = await apiFetch(`/api/users/students${q ? `?search=${encodeURIComponent(q)}` : ''}`);
+        state.students = res.data || [];
+        if (state.students.length === 0) {
+          wrap.innerHTML = '<div class="empty">Tidak ada data mahasiswa.</div>';
+          return;
+        }
+        wrap.innerHTML = `<table>
+          <thead><tr><th>NIM</th><th>Nama Lengkap</th><th>Email</th><th>Prodi</th><th>Aksi</th></tr></thead>
+          <tbody>${state.students.map((s) => `
+            <tr>
+              <td>${esc(s.nim_nidn || '-')}</td>
+              <td><strong>${esc(s.nama_lengkap)}</strong></td>
+              <td>${esc(s.email)}</td>
+              <td>${esc(s.prodi || '-')}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn btn-secondary btn-sm" data-edit-std="${s.id}">Ubah</button>
+                <button type="button" class="btn btn-danger btn-sm" data-del-std="${s.id}">Hapus</button>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table>`;
+        wrap.querySelectorAll('[data-edit-std]').forEach((b) => b.addEventListener('click', () => {
+          const s = state.students.find((x) => x.id === Number(b.dataset.editStd));
+          if (s) openStudentForm(s);
+        }));
+        wrap.querySelectorAll('[data-del-std]').forEach((b) => b.addEventListener('click', async () => {
+          if (!confirm('Yakin ingin menghapus akun mahasiswa ini?')) return;
+          try {
+            await apiFetch(`/api/users/students/${b.dataset.delStd}`, { method: 'DELETE' });
+            toast('Akun mahasiswa dihapus.');
+            loadStudents();
+          } catch (err) { toast(err.message, 'error'); }
+        }));
+      } catch (err) { wrap.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+    }
+
+    let stdSearchTimer;
+    document.getElementById('studentSearch').addEventListener('input', () => {
+      clearTimeout(stdSearchTimer);
+      stdSearchTimer = setTimeout(loadStudents, 260);
+    });
+    document.getElementById('btnAddStudent').addEventListener('click', () => openStudentForm());
+
+    function openStudentForm(std = null) {
+      openModal(std ? 'Ubah Data Mahasiswa' : 'Tambah Akun Mahasiswa', `
+        <form id="studentForm">
+          <div class="field"><label>Nama Lengkap *</label><input class="input" name="nama_lengkap" value="${esc(std?.nama_lengkap || '')}" required /></div>
+          <div class="field-row">
+            <div class="field"><label>NIM *</label><input class="input" name="nim_nidn" value="${esc(std?.nim_nidn || '')}" required /></div>
+            <div class="field"><label>Program Studi</label><input class="input" name="prodi" value="${esc(std?.prodi || '')}" /></div>
+          </div>
+          <div class="field"><label>Email Akademik (*.ac.id) *</label><input class="input" type="email" name="email" value="${esc(std?.email || '')}" required /></div>
+          ${!std ? '<div class="field"><label>Password Awal (opsional, default: NIM)</label><input class="input" type="password" name="password" /></div>' : ''}
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('studentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          if (std) {
+            await apiFetch(`/api/users/students/${std.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            toast('Data mahasiswa diperbarui.');
+          } else {
+            await apiFetch('/api/users/students', { method: 'POST', body: JSON.stringify(payload) });
+            toast('Akun mahasiswa ditambahkan.');
+          }
+          closeModal();
+          loadStudents();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+
+    // ==================== API KEYS ====================
+    async function loadApiKeys() {
+      const wrap = document.getElementById('apiKeysTableWrap');
+      wrap.innerHTML = '<div class="empty">Memuat API key...</div>';
+      try {
+        const res = await apiFetch('/api/api-keys');
+        state.apiKeys = res.data || [];
+        if (state.apiKeys.length === 0) {
+          wrap.innerHTML = '<div class="empty">Belum ada API key yang dibuat.</div>';
+          return;
+        }
+        wrap.innerHTML = `<table>
+          <thead><tr><th>Nama</th><th>Prefix</th><th>Status</th><th>Terakhir Dipakai</th><th>Aksi</th></tr></thead>
+          <tbody>${state.apiKeys.map((k) => `
+            <tr>
+              <td><strong>${esc(k.name)}</strong></td>
+              <td><code>${esc(k.key_prefix)}...</code></td>
+              <td><span class="badge ${k.is_active ? 'badge-open' : 'badge-closed'}">${k.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+              <td>${esc(fmtDateTime(k.last_used_at))}</td>
+              <td style="white-space:nowrap;">
+                ${k.is_active ? `<button type="button" class="btn btn-secondary btn-sm" data-rev-k="${k.id}">Nonaktifkan</button>` : ''}
+                <button type="button" class="btn btn-danger btn-sm" data-del-k="${k.id}">Hapus</button>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table>`;
+        wrap.querySelectorAll('[data-rev-k]').forEach((b) => b.addEventListener('click', async () => {
+          try {
+            await apiFetch(`/api/api-keys/${b.dataset.revK}/revoke`, { method: 'PATCH' });
+            toast('API key dinonaktifkan.');
+            loadApiKeys();
+          } catch (err) { toast(err.message, 'error'); }
+        }));
+        wrap.querySelectorAll('[data-del-k]').forEach((b) => b.addEventListener('click', async () => {
+          if (!confirm('Hapus API key ini secara permanen?')) return;
+          try {
+            await apiFetch(`/api/api-keys/${b.dataset.delK}`, { method: 'DELETE' });
+            toast('API key dihapus.');
+            loadApiKeys();
+          } catch (err) { toast(err.message, 'error'); }
+        }));
+      } catch (err) { wrap.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+    }
+
+    document.getElementById('createKeyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newKeyName').value.trim();
+      try {
+        const res = await apiFetch('/api/api-keys', { method: 'POST', body: JSON.stringify({ name }) });
+        document.getElementById('rawKeyValue').textContent = res.data.api_key;
+        document.getElementById('rawKeyBanner').classList.remove('hidden');
+        document.getElementById('newKeyName').value = '';
+        toast('API key baru dibuat.');
+        loadApiKeys();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    // ==================== PROFILE ====================
+    async function loadProfile() {
+      try {
+        const res = await apiFetch('/api/profile');
+        user = res.data;
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        updateSidebarUser();
+        document.getElementById('profEmail').value = user.email || '';
+        document.getElementById('profRole').value = user.role || '';
+        document.getElementById('profNama').value = user.nama_lengkap || '';
+        document.getElementById('profNim').value = user.nim_nidn || '';
+        document.getElementById('profProdi').value = user.prodi || '';
+        document.getElementById('profPassword').value = '';
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        nama_lengkap: document.getElementById('profNama').value.trim(),
+        nim_nidn: document.getElementById('profNim').value.trim(),
+        prodi: document.getElementById('profProdi').value.trim(),
+      };
+      const pw = document.getElementById('profPassword').value;
+      if (pw.trim()) payload.password = pw;
+      try {
+        const res = await apiFetch('/api/profile', { method: 'PUT', body: JSON.stringify(payload) });
+        user = res.data;
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        updateSidebarUser();
+        document.getElementById('profPassword').value = '';
+        toast('Profil berhasil diperbarui.');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    // ==================== INTEGRATED PERSONAL CHATBOT ====================
+    const chatPanel = document.getElementById('chatPanel');
+    const chatMessages = document.getElementById('chatMessages');
+    const chatInput = document.getElementById('chatInput');
+    const chatSend = document.getElementById('chatSend');
+    let chatHistory = [];
+    let isChatSending = false;
+
+    const welcomeMsg = () => `Halo **${user.nama_lengkap}**! Saya HadirKu Assistant yang sudah terhubung ke akun ${user.role} Anda. Tanyakan mata kuliah, tugas terdekat, atau sesi kelas Anda.`;
+
+    function initPrompts() {
+      const prompts = isDosen()
+        ? ['Mata kuliah yang saya ampu?', 'Ada tugas terdekat apa?', 'Ringkas sesi pertemuan terbaru']
+        : ['Jadwal kuliah saya?', 'Ada tugas terdekat apa?', 'Cara konfirmasi presensi mandiri?'];
+      const wrap = document.getElementById('chatPrompts');
+      wrap.innerHTML = prompts.map((p) => `<button type="button" class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+      wrap.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => sendPersonalChat(b.dataset.p)));
+    }
+
+    function loadChat() {
+      try {
+        const raw = sessionStorage.getItem(CHAT_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed) && parsed.length) { chatHistory = parsed; return; }
+      } catch (_) {}
+      chatHistory = [{ role: 'bot', content: welcomeMsg(), time: new Date().toISOString() }];
+    }
+    function saveChat() {
+      try { sessionStorage.setItem(CHAT_KEY, JSON.stringify(chatHistory.slice(-30))); } catch (_) {}
+    }
+    function appendChatEl(m) {
+      const div = document.createElement('div');
+      div.className = `msg ${m.role}`;
+      const b = document.createElement('div');
+      b.className = 'msg-b';
+      if (m.role === 'bot') b.innerHTML = fmtBot(m.content); else b.textContent = m.content;
+      const t = document.createElement('div');
+      t.className = 'msg-t';
+      t.textContent = new Date(m.time || Date.now()).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      div.appendChild(b); div.appendChild(t);
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    function renderChat() { chatMessages.innerHTML = ''; chatHistory.forEach(appendChatEl); }
+
+    function toggleChat(open) {
+      chatPanel.classList.toggle('open', open);
+      if (open) setTimeout(() => chatInput.focus(), 180);
+    }
+    document.getElementById('chatFab').addEventListener('click', () => toggleChat(!chatPanel.classList.contains('open')));
+    document.getElementById('navOpenChat').addEventListener('click', () => {
+      sidebar.classList.remove('open'); overlay.classList.remove('open');
+      toggleChat(true);
+    });
+    document.getElementById('closeChatBtn').addEventListener('click', () => toggleChat(false));
+    document.getElementById('clearChatBtn').addEventListener('click', () => {
+      if (isChatSending) return;
+      chatHistory = [{ role: 'bot', content: welcomeMsg(), time: new Date().toISOString() }];
+      saveChat(); renderChat();
+    });
+
+    async function sendPersonalChat(text) {
+      const message = text.trim();
+      if (!message || isChatSending) return;
+      isChatSending = true;
+      chatSend.disabled = true;
+      chatInput.value = '';
+
+      const history = chatHistory
+        .filter((m) => m.role === 'user' || m.role === 'bot')
+        .slice(-6)
+        .map((m) => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content }));
+
+      const uMsg = { role: 'user', content: message, time: new Date().toISOString() };
+      chatHistory.push(uMsg); saveChat(); appendChatEl(uMsg);
+
+      const typing = document.createElement('div');
+      typing.className = 'msg bot';
+      typing.id = 'cpTyping';
+      typing.innerHTML = '<div class="msg-b">Sedang mengetik...</div>';
+      chatMessages.appendChild(typing);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+
+      try {
+        const res = await apiFetch('/api/chat', {
+          method: 'POST',
+          body: JSON.stringify({ message, history }),
+        });
+        typing.remove();
+        const bMsg = { role: 'bot', content: res.reply, time: new Date().toISOString() };
+        chatHistory.push(bMsg); saveChat(); appendChatEl(bMsg);
+      } catch (err) {
+        typing.remove();
+        appendChatEl({ role: 'error', content: err.message || 'Gagal menghubungi chatbot.', time: new Date().toISOString() });
+      } finally {
+        isChatSending = false;
+        chatSend.disabled = false;
+        chatInput.focus();
+      }
+    }
+
+    document.getElementById('chatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendPersonalChat(chatInput.value);
+    });
+
+    // Boot
+    updateSidebarUser();
+    initPrompts();
+    loadChat();
+    renderChat();
+    switchView('courses');
+  </script>
+</body>
+</html>

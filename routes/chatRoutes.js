@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const chatController = require('../controllers/chatController');
-const { verifyApiKey } = require('../middlewares/apiKeyMiddleware');
+const { verifyApiKeyOrToken } = require('../middlewares/apiKeyMiddleware');
 
 /**
  * @swagger
@@ -30,6 +30,6 @@ const { verifyApiKey } = require('../middlewares/apiKeyMiddleware');
  *       403:
  *         description: API Key tidak valid atau kedaluwarsa
  */
-router.post('/', verifyApiKey, chatController.chat);
+router.post('/', verifyApiKeyOrToken, chatController.chat);
 
 module.exports = router;

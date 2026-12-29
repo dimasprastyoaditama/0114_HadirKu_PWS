@@ -844,6 +844,7 @@
       </nav>
 
       <div class="nav-actions">
+        <a href="/login.html" class="btn btn-secondary" id="navLoginBtn">Masuk</a>
         <button type="button" class="btn btn-primary" data-open-chat>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
@@ -863,6 +864,7 @@
       <a href="#alur">Alur Kerja</a>
       <a href="/api-docs">Dokumentasi API</a>
       <a href="#status">Status Server</a>
+      <a href="/login.html">Masuk / Dashboard Web</a>
       <a href="/chat.html">Halaman Penuh Asisten AI</a>
       <button type="button" class="btn btn-primary" style="margin-top:6px" data-open-chat>Tanya Asisten AI</button>
     </div>
@@ -884,7 +886,10 @@
           </p>
 
           <div class="hero-cta">
-            <button type="button" class="btn btn-primary btn-lg" data-open-chat>
+            <a href="/login.html" class="btn btn-primary btn-lg" id="heroLoginBtn">
+              Masuk Web HadirKu
+            </a>
+            <button type="button" class="btn btn-secondary btn-lg" data-open-chat>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
               </svg>
@@ -1121,6 +1126,13 @@
             <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Akses cepat dokumentasi Swagger dan endpoint inti.</p>
 
             <div class="quick-links">
+              <a href="/login.html" class="quick-link">
+                <div>
+                  <strong>Web App HadirKu (Login)</strong>
+                  <small>Dashboard Dosen/Mahasiswa + Chatbot Personal</small>
+                </div>
+                <code>/login</code>
+              </a>
               <a href="/api-docs" class="quick-link">
                 <div>
                   <strong>Dokumentasi Swagger UI</strong>
@@ -1161,6 +1173,7 @@
       <p>&copy; 2026 <strong>HadirKu</strong>. Dikembangkan dengan Express.js, Supabase PostgreSQL, OpenRouter AI &amp; Vercel.</p>
       <div class="footer-links">
         <a href="/">Beranda</a>
+        <a href="/login.html">Web App</a>
         <a href="/chat.html">Asisten AI</a>
         <a href="/api-docs">API Docs</a>
         <a href="/api/status">Status</a>
@@ -1478,6 +1491,14 @@
 
     loadHistory();
     renderMessages();
+
+    // Ubah tombol Masuk ke Dashboard bila sudah login
+    if (localStorage.getItem('hadirku_access_token') && localStorage.getItem('hadirku_user')) {
+      const nb = document.getElementById('navLoginBtn');
+      const hb = document.getElementById('heroLoginBtn');
+      if (nb) { nb.textContent = 'Dashboard'; nb.href = '/dashboard.html'; }
+      if (hb) { hb.textContent = 'Buka Dashboard HadirKu'; hb.href = '/dashboard.html'; }
+    }
   </script>
 </body>
 </html>
