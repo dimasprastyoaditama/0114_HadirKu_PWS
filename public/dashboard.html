@@ -875,7 +875,7 @@
           </article>
         `).join('');
         grid.querySelectorAll('[data-course-id]').forEach((card) => {
-          card.addEventListener('click', () => openCourseDetail(Number(card.dataset.courseId)));
+          card.addEventListener('click', () => openCourseDetail(card.dataset.courseId));
         });
       } catch (err) {
         grid.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
@@ -1064,9 +1064,9 @@
           loadCourseTab('sessions');
         } catch (err) { toast(err.message, 'error'); }
       }));
-      box.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => openAttendanceModal(Number(b.dataset.att))));
+      box.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => openAttendanceModal(b.dataset.att)));
       box.querySelectorAll('[data-edit-sess]').forEach((b) => b.addEventListener('click', () => {
-        const s = state.sessions.find((x) => x.id === Number(b.dataset.editSess));
+        const s = state.sessions.find((x) => String(x.id) === String(b.dataset.editSess));
         if (s) openSessionForm(s);
       }));
       box.querySelectorAll('[data-del-sess]').forEach((b) => b.addEventListener('click', async () => {
@@ -1245,9 +1245,9 @@
       if (isDosen()) {
         document.getElementById('btnAddAssignment').addEventListener('click', () => openAssignmentForm());
       }
-      box.querySelectorAll('[data-open-asg]').forEach((b) => b.addEventListener('click', () => openAssignmentDetail(Number(b.dataset.openAsg))));
+      box.querySelectorAll('[data-open-asg]').forEach((b) => b.addEventListener('click', () => openAssignmentDetail(b.dataset.openAsg)));
       box.querySelectorAll('[data-edit-asg]').forEach((b) => b.addEventListener('click', () => {
-        const a = state.assignments.find((x) => x.id === Number(b.dataset.editAsg));
+        const a = state.assignments.find((x) => String(x.id) === String(b.dataset.editAsg));
         if (a) openAssignmentForm(a);
       }));
       box.querySelectorAll('[data-del-asg]').forEach((b) => b.addEventListener('click', async () => {
@@ -1477,7 +1477,7 @@
           </tbody>
         </table>`;
         wrap.querySelectorAll('[data-edit-std]').forEach((b) => b.addEventListener('click', () => {
-          const s = state.students.find((x) => x.id === Number(b.dataset.editStd));
+          const s = state.students.find((x) => String(x.id) === String(b.dataset.editStd));
           if (s) openStudentForm(s);
         }));
         wrap.querySelectorAll('[data-del-std]').forEach((b) => b.addEventListener('click', async () => {
@@ -1517,6 +1517,7 @@
       document.getElementById('studentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const payload = Object.fromEntries(new FormData(e.target).entries());
+        if (std && payload.password === '') delete payload.password;
         try {
           if (std) {
             await apiFetch(`/api/users/students/${std.id}`, { method: 'PUT', body: JSON.stringify(payload) });
