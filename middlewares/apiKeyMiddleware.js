@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const { ApiKey, User } = require('../models');
 
 const verifyApiKey = async (req, res, next) => {
@@ -59,4 +60,44 @@ const verifyApiKey = async (req, res, next) => {
   }
 };
 
-module.exports = { verifyApiKey };
+// Middleware gabungan: izinkan autentikasi via x-api-key (pengujian/PWS) ATAU JWT Bearer (Web App HadirKu)
+const verifyApiKeyOrToken = async (req, res, next) => {
+  const rawKey = req.header('x-api-key');
+  if (rawKey) {
+    return verifyApiKey(req, res, next);
+  }
+
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : null;
+
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      message: 'Akses ditolak. Sertakan JWT Bearer Token atau header x-api-key.',
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+    const user = await User.findByPk(decoded.id, {
+      attributes: ['id', 'email', 'nama_lengkap', 'nim_nidn', 'prodi', 'role'],
+    });
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Akun pengguna tidak ditemukan.',
+      });
+    }
+    req.user = user;
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: 'Access Token tidak valid atau sudah kedaluwarsa.',
+    });
+  }
+};
+
+module.exports = { verifyApiKey, verifyApiKeyOrToken };
