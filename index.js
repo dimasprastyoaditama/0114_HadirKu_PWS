@@ -16,13 +16,28 @@ const attendanceRoutes = require('./routes/attendanceRoutes');
 const assignmentRoutes = require('./routes/assignmentRoutes');
 const recapUserRoutes = require('./routes/recapUserRoutes');
 const chatRoutes = require('./routes/chatRoutes');
+const chatController = require('./controllers/chatController');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '1mb' }));
 
+// Route halaman web & dokumentasi (sebelum middleware DB agar cepat dimuat)
 const CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.0/swagger-ui.min.css';
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/chat', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'chat.html'));
+});
+
+app.get('/chat.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'chat.html'));
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.use(
   '/api-docs',
@@ -47,17 +62,27 @@ const ensureDatabase = () => {
   return databaseReady;
 };
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'chat.html'));
-});
-
 app.get('/api/status', (req, res) => {
   res.json({
     status: 'OK',
     app: 'HadirKu REST API',
+    version: '1.0.0',
     docs: '/api-docs',
     health: '/api/health',
+    assistant: '/chat.html',
+    webChatConfigured: Boolean(process.env.OPENROUTER_API_KEY),
+    timestamp: new Date().toISOString(),
   });
+});
+
+// Endpoint khusus UI web (tanpa x-api-key manual dari pengguna)
+app.post('/api/web-chat', async (req, res) => {
+  try {
+    await ensureDatabase();
+  } catch (error) {
+    console.warn('Database belum siap untuk /api/web-chat:', error.message);
+  }
+  return chatController.webChat(req, res);
 });
 
 app.use(async (req, res, next) => {
