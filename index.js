@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
@@ -19,7 +20,7 @@ const chatRoutes = require('./routes/chatRoutes');
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
 
 const CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.0/swagger-ui.min.css';
 
@@ -46,6 +47,19 @@ const ensureDatabase = () => {
   return databaseReady;
 };
 
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'chat.html'));
+});
+
+app.get('/api/status', (req, res) => {
+  res.json({
+    status: 'OK',
+    app: 'HadirKu REST API',
+    docs: '/api-docs',
+    health: '/api/health',
+  });
+});
+
 app.use(async (req, res, next) => {
   try {
     await ensureDatabase();
@@ -54,15 +68,6 @@ app.use(async (req, res, next) => {
     console.error('Gagal menyiapkan database:', error.message);
     res.status(503).json({ success: false, message: 'Database tidak tersedia.' });
   }
-});
-
-app.get('/', (req, res) => {
-  res.json({
-    status: 'OK',
-    app: 'HadirKu REST API',
-    docs: '/api-docs',
-    health: '/api/health',
-  });
 });
 
 app.get('/api/health', (req, res) => {
