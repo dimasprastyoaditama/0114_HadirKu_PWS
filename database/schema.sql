@@ -121,7 +121,7 @@ CREATE TABLE assignment_submissions (
 INSERT INTO users (email, password_hash, nama_lengkap, nim_nidn, prodi, role)
 VALUES 
 (
-    'haris.setyawan@umy.ac.id',
+    'dosen@umy.ac.id',
     '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
     'Haris Setyawan, S.T., M.Eng.',
     '0512345601',
