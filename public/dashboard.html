@@ -1159,6 +1159,7 @@
                           <div style="display:flex;gap:6px;">
                             <input class="input" data-note="${r.mahasiswa_id}" value="${esc(r.catatan || '')}" placeholder="Catatan..." style="padding:6px 8px;min-width:120px;" />
                             <button type="button" class="btn btn-primary btn-sm" data-save-att="${r.mahasiswa_id}">Simpan</button>
+                            ${r.id > 0 ? `<button type="button" class="btn btn-danger btn-sm" data-del-att="${r.id}">Hapus</button>` : ''}
                           </div>` : esc(r.catatan || '-')}
                       </td>
                     </tr>
@@ -1182,6 +1183,18 @@
                 });
                 toast(`Status diperbarui menjadi ${status}.`);
                 loadCourseTab('sessions');
+                openAttendanceModal(sessionId);
+              } catch (err) { toast(err.message, 'error'); }
+            });
+          });
+          modalBody.querySelectorAll('[data-del-att]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              if (!confirm('Hapus catatan presensi mahasiswa ini?')) return;
+              try {
+                await apiFetch(`/api/attendances/${btn.dataset.delAtt}`, { method: 'DELETE' });
+                toast('Catatan presensi dihapus.');
+                loadCourseTab('sessions');
+                openAttendanceModal(sessionId);
               } catch (err) { toast(err.message, 'error'); }
             });
           });
@@ -1494,7 +1507,7 @@
             <div class="field"><label>Program Studi</label><input class="input" name="prodi" value="${esc(std?.prodi || '')}" /></div>
           </div>
           <div class="field"><label>Email Akademik (*.ac.id) *</label><input class="input" type="email" name="email" value="${esc(std?.email || '')}" required /></div>
-          ${!std ? '<div class="field"><label>Password Awal (opsional, default: NIM)</label><input class="input" type="password" name="password" /></div>' : ''}
+          <div class="field"><label>${std ? 'Kata Sandi Baru (opsional)' : 'Password Awal (opsional, default: NIM)'}</label><input class="input" type="password" name="password" placeholder="${std ? 'Kosongkan jika tidak mengubah' : ''}" /></div>
           <div class="modal-foot">
             <button type="button" class="btn btn-secondary" onclick="closeModal()">Batal</button>
             <button type="submit" class="btn btn-primary">Simpan</button>

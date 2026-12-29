@@ -18,6 +18,14 @@ const formatAssignmentRow = (row) => {
 exports.getAssignmentsByCourse = async (req, res) => {
   try {
     const { courseId } = req.params;
+    const keyword = (req.query.search || '').trim().toLowerCase();
+
+    const matchesSearch = (item) => {
+      if (!keyword) return true;
+      return `${item.judul || ''} ${item.instruksi || ''} ${item.status || ''}`
+        .toLowerCase()
+        .includes(keyword);
+    };
 
     if (req.user.role === 'DOSEN') {
       const assignments = await Assignment.findAll({
@@ -31,15 +39,17 @@ exports.getAssignmentsByCourse = async (req, res) => {
         order: [['deadline_at', 'ASC']],
       });
 
-      const data = assignments.map((a) => {
-        const base = formatAssignmentRow(a);
-        const totalDikumpulkan = base.AssignmentSubmissions ? base.AssignmentSubmissions.length : 0;
-        return {
-          ...base,
-          total_dikumpulkan: totalDikumpulkan,
-          AssignmentSubmissions: undefined,
-        };
-      });
+      const data = assignments
+        .map((a) => {
+          const base = formatAssignmentRow(a);
+          const totalDikumpulkan = base.AssignmentSubmissions ? base.AssignmentSubmissions.length : 0;
+          return {
+            ...base,
+            total_dikumpulkan: totalDikumpulkan,
+            AssignmentSubmissions: undefined,
+          };
+        })
+        .filter(matchesSearch);
 
       return res.json({ data });
     } else {
@@ -56,18 +66,20 @@ exports.getAssignmentsByCourse = async (req, res) => {
         order: [['deadline_at', 'ASC']],
       });
 
-      const mapped = assignments.map((a) => {
-        const base = formatAssignmentRow(a);
-        const sub = base.AssignmentSubmissions && base.AssignmentSubmissions.length > 0
-          ? base.AssignmentSubmissions[0]
-          : null;
+      const mapped = assignments
+        .map((a) => {
+          const base = formatAssignmentRow(a);
+          const sub = base.AssignmentSubmissions && base.AssignmentSubmissions.length > 0
+            ? base.AssignmentSubmissions[0]
+            : null;
 
-        return {
-          ...base,
-          my_submission: sub,
-          AssignmentSubmissions: undefined,
-        };
-      });
+          return {
+            ...base,
+            my_submission: sub,
+            AssignmentSubmissions: undefined,
+          };
+        })
+        .filter(matchesSearch);
 
       return res.json({ data: mapped });
     }
@@ -225,6 +237,12 @@ exports.submitAssignment = async (req, res) => {
     const assignment = await Assignment.findByPk(id);
     if (!assignment) {
       return res.status(404).json({ message: 'Tugas tidak ditemukan.' });
+    }
+
+    if (new Date() < new Date(assignment.waktu_buka)) {
+      return res.status(403).json({
+        message: 'Waktu pengumpulan tugas belum dibuka.',
+      });
     }
 
     if (new Date() > new Date(assignment.deadline_at)) {

@@ -3,6 +3,7 @@ const { sequelize, ClassSession, Attendance } = require('../models');
 exports.getSessionsByCourse = async (req, res) => {
   try {
     const { courseId } = req.params;
+    const { search = '' } = req.query;
 
     // Tutup otomatis sesi yang sudah melewati hari_tanggal + jam_tutup
     await ClassSession.update(
@@ -29,19 +30,27 @@ exports.getSessionsByCourse = async (req, res) => {
       order: [['pertemuan_ke', 'ASC']],
     });
 
-    const formattedData = sessions.map((session) => {
-      const json = session.toJSON();
-      const attendances = json.Attendances || [];
-      const totalHadir = attendances.filter((a) => a.status === 'HADIR').length;
-      const myRecord = attendances.find((a) => String(a.mahasiswa_id) === String(req.user.id));
+    const keyword = search.trim().toLowerCase();
+    const formattedData = sessions
+      .map((session) => {
+        const json = session.toJSON();
+        const attendances = json.Attendances || [];
+        const totalHadir = attendances.filter((a) => a.status === 'HADIR').length;
+        const myRecord = attendances.find((a) => String(a.mahasiswa_id) === String(req.user.id));
 
-      return {
-        ...json,
-        total_hadir: totalHadir,
-        my_attendance_status: myRecord ? myRecord.status : null,
-        Attendances: undefined,
-      };
-    });
+        return {
+          ...json,
+          total_hadir: totalHadir,
+          my_attendance_status: myRecord ? myRecord.status : null,
+          Attendances: undefined,
+        };
+      })
+      .filter((s) => {
+        if (!keyword) return true;
+        return `${s.topik} ${s.hari_tanggal} ${s.mode_presensi} ${s.status} pertemuan ${s.pertemuan_ke}`
+          .toLowerCase()
+          .includes(keyword);
+      });
 
     return res.json({ data: formattedData });
   } catch (err) {

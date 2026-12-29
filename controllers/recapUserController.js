@@ -115,27 +115,42 @@ exports.getAllStudents = async (req, res) => {
   }
 };
 
+const isAcademicEmail = (email) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.ac\.id$/i.test(email);
+
 exports.createStudent = async (req, res) => {
   try {
     const { email, password, nama_lengkap, nim_nidn, prodi } = req.body;
-    if (!email || !nama_lengkap || !nim_nidn) {
+    const cleanEmail = (email || '').trim();
+    const cleanNama = (nama_lengkap || '').trim();
+    const cleanNim = nim_nidn ? String(nim_nidn).trim() : '';
+    const cleanProdi = prodi ? prodi.trim() : null;
+
+    if (!cleanEmail || !cleanNama || !cleanNim) {
       return res.status(400).json({ message: 'Email, nama lengkap, dan NIM wajib diisi.' });
     }
-    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.ac\.id$/i.test(email)) {
+    if (!isAcademicEmail(cleanEmail)) {
       return res.status(400).json({ message: 'Email wajib menggunakan domain akademik (*.ac.id).' });
     }
 
-    const passwordHash = await bcrypt.hash(password || nim_nidn, 10);
+    const passwordHash = await bcrypt.hash(password || cleanNim, 10);
     const newStudent = await User.create({
-      email,
+      email: cleanEmail,
       password_hash: passwordHash,
-      nama_lengkap,
-      nim_nidn,
-      prodi: prodi || null,
+      nama_lengkap: cleanNama,
+      nim_nidn: cleanNim,
+      prodi: cleanProdi,
       role: 'MAHASISWA',
     });
 
-    return res.status(201).json({ message: 'Akun mahasiswa berhasil dibuat.', id: newStudent.id });
+    const data = await User.findByPk(newStudent.id, {
+      attributes: ['id', 'email', 'nama_lengkap', 'nim_nidn', 'prodi', 'role', 'created_at'],
+    });
+
+    return res.status(201).json({
+      message: 'Akun mahasiswa berhasil dibuat.',
+      id: newStudent.id,
+      data,
+    });
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'Email atau NIM sudah terdaftar.' });
@@ -147,25 +162,45 @@ exports.createStudent = async (req, res) => {
 exports.updateStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    const { email, nama_lengkap, nim_nidn, prodi } = req.body;
+    const { email, nama_lengkap, nim_nidn, prodi, password } = req.body;
+    const cleanEmail = (email || '').trim();
+    const cleanNama = (nama_lengkap || '').trim();
+    const cleanNim = nim_nidn ? String(nim_nidn).trim() : '';
+    const cleanProdi = prodi ? prodi.trim() : null;
 
-    const [updatedRows] = await User.update(
-      {
-        email,
-        nama_lengkap,
-        nim_nidn,
-        prodi: prodi || null,
-      },
-      {
-        where: { id, role: 'MAHASISWA' },
-      }
-    );
+    if (!cleanEmail || !cleanNama || !cleanNim) {
+      return res.status(400).json({ message: 'Email, nama lengkap, dan NIM wajib diisi.' });
+    }
+    if (!isAcademicEmail(cleanEmail)) {
+      return res.status(400).json({ message: 'Email wajib menggunakan domain akademik (*.ac.id).' });
+    }
+
+    const payload = {
+      email: cleanEmail,
+      nama_lengkap: cleanNama,
+      nim_nidn: cleanNim,
+      prodi: cleanProdi,
+    };
+    if (password && password.trim().length > 0) {
+      payload.password_hash = await bcrypt.hash(password, 10);
+    }
+
+    const [updatedRows] = await User.update(payload, {
+      where: { id, role: 'MAHASISWA' },
+    });
 
     if (updatedRows === 0) {
       return res.status(404).json({ message: 'Data mahasiswa tidak ditemukan.' });
     }
 
-    return res.json({ message: 'Data mahasiswa berhasil diperbarui.' });
+    const data = await User.findByPk(id, {
+      attributes: ['id', 'email', 'nama_lengkap', 'nim_nidn', 'prodi', 'role', 'created_at'],
+    });
+
+    return res.json({
+      message: 'Data mahasiswa berhasil diperbarui.',
+      data,
+    });
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'Email atau NIM sudah terdaftar.' });

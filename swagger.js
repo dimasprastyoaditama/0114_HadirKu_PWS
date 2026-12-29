@@ -33,8 +33,8 @@ module.exports = swaggerJSDoc({
             nama_lengkap: { type: 'string', example: 'Nama Mahasiswa' },
             nim_nidn: { type: 'string', example: '2024010001' },
             prodi: { type: 'string', example: 'Informatika' },
-            role: { type: 'string', enum: ['MAHASISWA', 'DOSEN'], example: 'MAHASISWA' },
           },
+          description: 'Pendaftaran mandiri selalu membuat akun dengan peran MAHASISWA.',
         },
         LoginRequest: {
           type: 'object',
@@ -181,11 +181,13 @@ module.exports = swaggerJSDoc({
         },
         StudentUpdateRequest: {
           type: 'object',
+          required: ['email', 'nama_lengkap', 'nim_nidn'],
           properties: {
             email: { type: 'string', format: 'email' },
             nama_lengkap: { type: 'string' },
             nim_nidn: { type: 'string' },
             prodi: { type: 'string', nullable: true },
+            password: { type: 'string', format: 'password', nullable: true },
           },
         },
         ChatRequest: {
@@ -198,6 +200,15 @@ module.exports = swaggerJSDoc({
       },
     },
     paths: {
+      '/api/status': {
+        get: {
+          tags: ['Health'],
+          summary: 'Status publik layanan HadirKu REST API & kesiapan AI',
+          responses: {
+            200: { description: 'Metadata status server.' },
+          },
+        },
+      },
       '/api/health': {
         get: {
           tags: ['Health'],
@@ -358,7 +369,7 @@ module.exports = swaggerJSDoc({
           tags: ['Courses'],
           summary: 'Lihat daftar mata kuliah',
           description: 'Hasil dibatasi sesuai pengguna yang terautentikasi.',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [
             { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Cari kode, nama, atau ruang mata kuliah.' },
             { name: 'semester', in: 'query', schema: { type: 'string' } },
@@ -372,7 +383,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Courses'],
           summary: 'Buat mata kuliah (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           requestBody: {
             required: true,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/CourseRequest' } } },
@@ -390,7 +401,7 @@ module.exports = swaggerJSDoc({
         get: {
           tags: ['Courses'],
           summary: 'Lihat detail mata kuliah',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Detail mata kuliah beserta peserta.' },
@@ -402,7 +413,7 @@ module.exports = swaggerJSDoc({
         put: {
           tags: ['Courses'],
           summary: 'Perbarui mata kuliah milik dosen (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -418,7 +429,7 @@ module.exports = swaggerJSDoc({
         delete: {
           tags: ['Courses'],
           summary: 'Hapus mata kuliah milik dosen (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Mata kuliah berhasil dihapus.' },
@@ -432,7 +443,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Courses'],
           summary: 'Daftarkan mahasiswa ke mata kuliah (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, description: 'ID mata kuliah.', schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -452,7 +463,7 @@ module.exports = swaggerJSDoc({
         delete: {
           tags: ['Courses'],
           summary: 'Keluarkan mahasiswa dari mata kuliah (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [
             { name: 'id', in: 'path', required: true, description: 'ID mata kuliah.', schema: { type: 'integer' } },
             { name: 'mahasiswaId', in: 'path', required: true, schema: { type: 'integer' } },
@@ -468,9 +479,12 @@ module.exports = swaggerJSDoc({
       '/api/sessions/course/{courseId}': {
         get: {
           tags: ['Sessions'],
-          summary: 'Lihat sesi pertemuan suatu mata kuliah',
-          security: [{ ApiKeyAuth: [] }],
-          parameters: [{ name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } }],
+          summary: 'Lihat & cari sesi pertemuan suatu mata kuliah',
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
+          parameters: [
+            { name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } },
+            { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Cari topik, tanggal, mode, atau status sesi.' },
+          ],
           responses: {
             200: { description: 'Daftar sesi dan ringkasan presensi.' },
             401: { description: 'API key tidak disertakan.' },
@@ -480,7 +494,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Sessions'],
           summary: 'Buat sesi pertemuan (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -498,7 +512,7 @@ module.exports = swaggerJSDoc({
         put: {
           tags: ['Sessions'],
           summary: 'Perbarui sesi pertemuan (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -514,7 +528,7 @@ module.exports = swaggerJSDoc({
         delete: {
           tags: ['Sessions'],
           summary: 'Hapus sesi pertemuan (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Sesi pertemuan berhasil dihapus.' },
@@ -527,9 +541,12 @@ module.exports = swaggerJSDoc({
       '/api/attendances/session/{sessionId}': {
         get: {
           tags: ['Attendances'],
-          summary: 'Lihat presensi peserta pada sesi',
-          security: [{ ApiKeyAuth: [] }],
-          parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'integer' } }],
+          summary: 'Lihat & cari presensi peserta pada sesi',
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
+          parameters: [
+            { name: 'sessionId', in: 'path', required: true, schema: { type: 'integer' } },
+            { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Cari nama, NIM, atau status kehadiran.' },
+          ],
           responses: {
             200: { description: 'Data sesi dan presensi peserta.' },
             401: { description: 'API key tidak disertakan.' },
@@ -542,7 +559,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Attendances'],
           summary: 'Lakukan presensi mandiri (khusus MAHASISWA)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Presensi mandiri berhasil dicatat.' },
@@ -556,7 +573,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Attendances'],
           summary: 'Catat atau perbarui presensi mahasiswa (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -570,12 +587,29 @@ module.exports = swaggerJSDoc({
           },
         },
       },
+      '/api/attendances/{id}': {
+        delete: {
+          tags: ['Attendances'],
+          summary: 'Hapus catatan presensi (khusus DOSEN pemilik MK)',
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+          responses: {
+            200: { description: 'Data presensi berhasil dihapus.' },
+            401: { description: 'Autentikasi tidak disertakan atau tidak valid.' },
+            403: { description: 'Akses ditolak.' },
+            404: { description: 'Data presensi tidak ditemukan.' },
+          },
+        },
+      },
       '/api/assignments/course/{courseId}': {
         get: {
           tags: ['Assignments'],
-          summary: 'Lihat daftar tugas pada mata kuliah',
-          security: [{ ApiKeyAuth: [] }],
-          parameters: [{ name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } }],
+          summary: 'Lihat & cari daftar tugas pada mata kuliah',
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
+          parameters: [
+            { name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } },
+            { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Cari judul, instruksi, atau status tugas.' },
+          ],
           responses: {
             200: { description: 'Daftar tugas dan informasi pengumpulan sesuai peran pengguna.' },
             401: { description: 'API key tidak disertakan.' },
@@ -585,7 +619,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Assignments'],
           summary: 'Buat tugas pada mata kuliah (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -603,7 +637,7 @@ module.exports = swaggerJSDoc({
         get: {
           tags: ['Assignments'],
           summary: 'Lihat detail tugas dan data pengumpulan',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Detail tugas beserta data pengumpulan yang sesuai peran.' },
@@ -615,7 +649,7 @@ module.exports = swaggerJSDoc({
         put: {
           tags: ['Assignments'],
           summary: 'Perbarui tugas (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -631,7 +665,7 @@ module.exports = swaggerJSDoc({
         delete: {
           tags: ['Assignments'],
           summary: 'Hapus tugas (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Tugas berhasil dihapus.' },
@@ -645,7 +679,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Assignments'],
           summary: 'Kumpulkan tugas (khusus MAHASISWA)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -664,7 +698,7 @@ module.exports = swaggerJSDoc({
         get: {
           tags: ['Recaps'],
           summary: 'Lihat rekap kehadiran mahasiswa pada mata kuliah',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Rekap kehadiran mahasiswa dan total pertemuan.' },
@@ -678,7 +712,7 @@ module.exports = swaggerJSDoc({
         get: {
           tags: ['Recaps'],
           summary: 'Lihat daftar mahasiswa (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'search', in: 'query', schema: { type: 'string' }, description: 'Cari berdasarkan nama, NIM, atau email.' }],
           responses: {
             200: { description: 'Daftar mahasiswa.' },
@@ -689,7 +723,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Recaps'],
           summary: 'Buat akun mahasiswa (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           requestBody: {
             required: true,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/StudentCreateRequest' } } },
@@ -707,7 +741,7 @@ module.exports = swaggerJSDoc({
         put: {
           tags: ['Recaps'],
           summary: 'Perbarui data mahasiswa (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           requestBody: {
             required: true,
@@ -724,7 +758,7 @@ module.exports = swaggerJSDoc({
         delete: {
           tags: ['Recaps'],
           summary: 'Hapus akun mahasiswa (khusus DOSEN)',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
           responses: {
             200: { description: 'Akun mahasiswa berhasil dihapus.' },
@@ -738,7 +772,7 @@ module.exports = swaggerJSDoc({
         post: {
           tags: ['Chat'],
           summary: 'Kirim pesan ke HadirKu Assistant',
-          security: [{ ApiKeyAuth: [] }],
+          security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }],
           requestBody: {
             required: true,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/ChatRequest' } } },
@@ -751,7 +785,22 @@ module.exports = swaggerJSDoc({
           },
         },
       },
+      '/api/web-chat': {
+        post: {
+          tags: ['Chat'],
+          summary: 'Kirim pesan publik ke HadirKu Assistant (UI Web tanpa x-api-key)',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ChatRequest' } } },
+          },
+          responses: {
+            200: { description: 'Respons dari HadirKu Assistant.' },
+            400: { description: 'Pesan wajib diisi atau terlalu panjang.' },
+            429: { description: 'Terlalu banyak permintaan dalam waktu singkat.' },
+          },
+        },
+      },
     },
   },
-  apis: ['./routes/*.js'],
+  apis: [],
 });

@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const {
   sequelize,
+  Course,
   ClassSession,
   CourseEnrollment,
   User,
@@ -10,6 +11,19 @@ const {
 exports.getSessionAttendances = async (req, res) => {
   try {
     const { sessionId } = req.params;
+    const keyword = (req.query.search || '').trim().toLowerCase();
+
+    // Auto-close sesi jika sudah lewat jam tutup
+    await ClassSession.update(
+      { status: 'CLOSED' },
+      {
+        where: {
+          id: sessionId,
+          status: 'OPEN',
+          [Op.and]: [sequelize.literal('(hari_tanggal + jam_tutup) < NOW()')],
+        },
+      }
+    );
 
     const session = await ClassSession.findByPk(sessionId);
     if (!session) {
@@ -53,6 +67,12 @@ exports.getSessionAttendances = async (req, res) => {
           waktu_presensi: att ? att.waktu_presensi : null,
           input_by: att ? att.input_by : 'DOSEN',
         };
+      })
+      .filter((r) => {
+        if (!keyword) return true;
+        return `${r.nama_lengkap || ''} ${r.nim_nidn || ''} ${r.status || ''}`
+          .toLowerCase()
+          .includes(keyword);
       });
 
     return res.json({ session, data: rows });
@@ -138,5 +158,35 @@ exports.recordByDosen = async (req, res) => {
     return res.json({ message: `Status kehadiran mahasiswa diperbarui menjadi ${status}.` });
   } catch (err) {
     return res.status(500).json({ message: 'Gagal menyimpan status kehadiran.', error: err.message });
+  }
+};
+
+exports.deleteAttendance = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const attendance = await Attendance.findByPk(id, {
+      include: [
+        {
+          model: ClassSession,
+          include: [{ model: Course, attributes: ['dosen_id'] }],
+        },
+      ],
+    });
+
+    if (!attendance) {
+      return res.status(404).json({ message: 'Data presensi tidak ditemukan.' });
+    }
+
+    const ownerId = attendance.ClassSession && attendance.ClassSession.Course
+      ? attendance.ClassSession.Course.dosen_id
+      : null;
+    if (String(ownerId) !== String(req.user.id)) {
+      return res.status(403).json({ message: 'Akses ditolak. Anda bukan dosen pengampu mata kuliah ini.' });
+    }
+
+    await attendance.destroy();
+    return res.json({ message: 'Data presensi berhasil dihapus.' });
+  } catch (err) {
+    return res.status(500).json({ message: 'Gagal menghapus data presensi.', error: err.message });
   }
 };
